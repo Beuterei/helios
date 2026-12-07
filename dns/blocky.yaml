@@ -38,18 +38,10 @@ spec:
               - op: add
                 path: /spec/clusterIP
                 value: "10.43.38.254"
-        # TODO: drop the digest pin once a release picks any published DS.
-        # The chart has no image.digest.
-        images:
-          - name: ghcr.io/0xerr0r/blocky
-            digest: sha256:98627c3923fc720537dfce3da4b27b8f89dd57549555128f564fe26614a713a3
   values:
     image:
       repository: ghcr.io/0xerr0r/blocky
-      # TODO: pin a release tag once a release picks any published DS.
-      # The latest release picks one DS and requires that KSK to sign DNSKEY.
-      # .io publishes two DS records but signs with only one, so the TLD SERVFAILs when the other is chosen first.
-      tag: development
+      tag: v0.38.0
 
     env:
       TZ: Europe/Berlin

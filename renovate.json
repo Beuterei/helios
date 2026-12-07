@@ -15,12 +15,6 @@
   },
   "packageRules": [
     {
-      "description": "Blocky is pinned to a pre-release digest until a release carries the DNSSEC fix. The latest stable release SERVFAILs .io.",
-      "matchFileNames": ["dns/blocky.yaml"],
-      "matchDatasources": ["docker"],
-      "enabled": false
-    },
-    {
       "description": "Local charts install from git. A chart version makes Flux keep the first package.",
       "matchFileNames": [
         "apps/paperless.yaml",
