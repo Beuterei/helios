@@ -25,7 +25,7 @@ storageClass: local-path
 norish:
   image:
     repository: docker.io/norishapp/norish
-    tag: "v0.26.0-beta"
+    tag: "v0.28.0-beta"
   persistence:
     size: 10Gi
   resources:
@@ -91,7 +91,7 @@ video:
 obscura:
   image:
     repository: docker.io/norishapp/obscura
-    tag: 0.2.5-norish.1
+    tag: 0.2.7-norish.1
   resources:
     requests:
       cpu: 50m
