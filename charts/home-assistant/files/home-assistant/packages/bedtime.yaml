@@ -3,7 +3,7 @@ sensor:
   - platform: statistics
     unique_id: max_brush_time_12h
     name: Max Brush Time Last 12h
-    entity_id: sensor.toothbrush_time
+    entity_id: sensor.bathroom_io_series_5670_duration
     state_characteristic: value_max
     max_age:
       hours: 12
@@ -14,7 +14,7 @@ automation:
     alias: Bed Occupied Brush Reminder
     triggers:
       - trigger: state
-        entity_id: binary_sensor.bed_tracker_bed_tracker_occupied
+        entity_id: binary_sensor.bedroom_bed_tracker_bed_tracker_occupied
         to: "on"
     conditions:
       - condition: time

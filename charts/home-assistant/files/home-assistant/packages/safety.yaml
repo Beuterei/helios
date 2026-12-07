@@ -21,15 +21,15 @@ automation:
             tts_text: "{{ leak_message }}"
       - action: switch.turn_on
         target:
-          entity_id: switch.kiosk_bildschirm
+          entity_id: switch.living_room_kiosk_screen
       - action: media_player.volume_set
         target:
-          entity_id: media_player.kiosk
+          entity_id: media_player.living_room_kiosk
         data:
           volume_level: 1
       - action: notify.send_message
         target:
-          entity_id: notify.kiosk_text_zu_sprache
+          entity_id: notify.living_room_kiosk_text_to_speech
         data:
           message: "{{ leak_message }}"
       - action: notify.mobile_app_luis_handy
