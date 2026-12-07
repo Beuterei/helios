@@ -81,7 +81,8 @@ spec:
         timeout: 2s
 
       # IP-pinned DoH, so bootstrap uses neither plaintext DNS nor the resolver Blocky replaces.
-      # Quad9 and Digitale Gesellschaft do not speak unencrypted DNS.
+      # The gateway answers all outbound port 53 itself, so a plaintext bootstrap would get the gateway's answers.
+      # These names are on the bypass list, which is safe because bootstrap does not pass through blocking.
       bootstrapDns:
         - upstream: https://dns.quad9.net/dns-query
           ips:
@@ -132,10 +133,16 @@ spec:
             - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro.txt
           malware:
             - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif.mini.txt
+          # Encrypted DNS providers and iCloud Private Relay.
+          # A client that reaches its own resolver skips the lists above.
+          # Resolvers addressed by IP need a gateway rule.
+          bypass:
+            - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/doh.txt
         clientGroupsBlock:
           default:
             - ads
             - malware
+            - bypass
         blockType: nxDomain
         blockTTL: 5m
         loading:
