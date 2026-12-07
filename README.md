@@ -90,7 +90,7 @@ task reconcile    # fetch HEAD and apply now
 task status       # Flux kustomizations and HelmReleases
 ```
 
-SOPS encrypts to the age key in `.sops.yaml`. The private key is not in this repo, so decrypt and edit need `sops` on `PATH` plus `SOPS_AGE_KEY` or `SOPS_AGE_KEY_FILE`.
+SOPS encrypts to the post-quantum age key in `.sops.yaml`. The private key is not in this repo, so decrypt and edit need `sops` on `PATH` plus the key in `~/.config/sops/age/keys.txt`, `SOPS_AGE_KEY`, or `SOPS_AGE_KEY_FILE`.
 
 ```sh
 task sops:encrypt -- secrets/<name>.yaml       # write secrets/<name>.enc.yaml, delete plaintext
@@ -180,6 +180,6 @@ A lost cluster is rebuilt in this order:
       --personal
     ```
 
-3. Create Secret `flux-system/sops-age` with data key `age.agekey` (the age private key). The public key is in `.sops.yaml`, and the secrets in git decrypt with that key, so keep them when restoring claims.
+3. Create Secret `flux-system/sops-age` with data key `pq.agekey` (the post-quantum age private key). Flux reads every data key that ends in `.agekey`. The public key is in `.sops.yaml`, and the secrets in git decrypt with that key, so keep them when restoring claims.
 4. `task reconcile`, then `task status`.
 5. Follow the service docs in [Services](#services) for anything still outside git. Restore claim data once `velero` is Ready and the claims are Bound.

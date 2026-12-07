@@ -8,7 +8,7 @@ Flux applies `platform/cloudnative-pg` in namespace `cnpg-system`. The operator 
 
 ## Secrets
 
-The SOPS secret in `cnpg-system` holds the object store access key, secret key, and region. Reflector copies it into `paperless`, `norish`, and `pocket-id`. Each database has its own SOPS secret, named in that app chart. CloudNativePG reads the keys `username` and `password` from it, and the app reads `password` from the same secret.
+The SOPS secret in `cnpg-system` holds the object store access key, secret key, and region. Reflector copies it into `paperless`, `norish`, `pocket-id`, and `home-assistant`. Each database has its own SOPS secret, named in that app chart. CloudNativePG reads the keys `username` and `password` from it, and the app reads `password` from the same secret.
 
 ## Check
 
