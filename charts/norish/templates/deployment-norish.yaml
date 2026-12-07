@@ -42,6 +42,14 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.secretName }}
                   key: master-key
+            # Set only while rotating: the old key, so the next start re-encrypts under master-key.
+            # Remove the secret key after that start succeeds.
+            - name: MASTER_KEY_PREVIOUS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secretName }}
+                  key: master-key-previous
+                  optional: true
             - name: DATABASE_HOST
               value: postgres-rw
             - name: DATABASE_USER
