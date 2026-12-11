@@ -17,7 +17,7 @@ storageClass: local-path
 homeAssistant:
   image:
     repository: ghcr.io/home-assistant/home-assistant
-    tag: "2026.11.3"
+    tag: "2026.12.2"
   # Custom cards and integrations from the pinned hpm.json.
   # Change a package with hpm add, which pins its files to the release.
   hpm:
