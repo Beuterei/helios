@@ -12,6 +12,7 @@ Each service has one rebuild procedure in `docs/`. Flux applies the manifests, s
 | --- | --- | --- |
 | generic-cdi-plugin | `kube-system` | [docs/generic-cdi-plugin.md](docs/generic-cdi-plugin.md) |
 | reloader | `kube-system` | [docs/reloader.md](docs/reloader.md) |
+| local-path-raid | `kube-system` | [docs/local-path-raid.md](docs/local-path-raid.md) |
 | cert-manager | `cert-manager` | [docs/cert-manager.md](docs/cert-manager.md) |
 | cloudflared | `network` | [docs/cloudflared.md](docs/cloudflared.md) |
 | blocky | `network` | [docs/blocky.md](docs/blocky.md) |

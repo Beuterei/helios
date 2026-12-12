@@ -13,3 +13,4 @@ resources:
   - stakater.yaml
   - velero.yaml
   - cloudnative-pg.yaml
+  - local-path-provisioner.yaml

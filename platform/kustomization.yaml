@@ -10,3 +10,4 @@ resources:
   - coredns-custom.yaml
   - reflector.yaml
   - reloader.yaml
+  - local-path-raid.yaml
