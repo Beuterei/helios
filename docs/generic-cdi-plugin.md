@@ -1,6 +1,6 @@
 # generic-cdi-plugin
 
-Registers host CDI devices with the kubelet, so a pod requests a device as a resource instead of running privileged. One release reads one CDI spec: `generic-cdi-plugin` registers the NVIDIA devices for Ollama, and `generic-cdi-plugin-zigbee` registers the ConBee for Zigbee2MQTT. It has no Secret and no claim.
+Registers host CDI devices with the kubelet, so a pod requests a device as a resource instead of running privileged. One release reads one CDI spec: `generic-cdi-plugin` registers the NVIDIA devices for Ollama and Jellyfin, and `generic-cdi-plugin-zigbee` registers the ConBee for Zigbee2MQTT. It has no Secret and no claim.
 
 ## Flux
 

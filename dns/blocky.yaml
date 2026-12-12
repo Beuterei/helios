@@ -114,6 +114,7 @@ spec:
           home.luisbeu.de: 192.168.1.151
           zigbee.luisbeu.de: 192.168.1.151
           mqtt.luisbeu.de: 192.168.1.151
+          media.luisbeu.de: 192.168.1.151
 
       rebindingProtection:
         enable: true
@@ -126,6 +127,7 @@ spec:
           - home.luisbeu.de
           - zigbee.luisbeu.de
           - mqtt.luisbeu.de
+          - media.luisbeu.de
 
       blocking:
         denylists:

@@ -19,3 +19,4 @@ resources:
   - norish.yaml
   - isponsorblocktv.yaml
   - home-assistant.yaml
+  - jellyfin.yaml

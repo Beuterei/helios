@@ -124,6 +124,7 @@ spec:
             - network
             - velero
             - cnpg-system
+            - jellyfin
           # Secrets are in git. The bucket must not hold them.
           excludedNamespaceScopedResources:
             - secrets
@@ -151,6 +152,8 @@ spec:
             - network
             - velero
             - cnpg-system
+            # Jellyfin: the media is too large for the bucket. Its config claim is left out with it.
+            - jellyfin
           excludedNamespaceScopedResources:
             - secrets
           snapshotVolumes: false

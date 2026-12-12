@@ -1,0 +1,38 @@
+# Jellyfin 12 has no OpenID Connect, so it signs in with its own accounts.
+image:
+  repository: docker.io/jellyfin/jellyfin
+  tag: "12.4"
+
+# LAN only: a Blocky mapping, and no tunnel route.
+publicURL: https://media.luisbeu.de
+timeZone: Europe/Berlin
+
+ingress:
+  className: traefik
+  tlsSecret: luisbeu-de-tls
+
+# Users, libraries, and metadata. On the NVMe, because the database is small and busy.
+config:
+  storageClass: local-path
+  size: 20Gi
+
+# The library. On the ZFS pool, at /mnemosyne/k8s/jellyfin/jellyfin-media on the host.
+# Copy files there on the host. Jellyfin only reads it.
+media:
+  storageClass: raid
+  size: 20Ti
+
+# Transcodes and image resizes. Rebuilt on demand, so it does not outlive the pod.
+cache:
+  sizeLimit: 50Gi
+
+# NVENC/NVDEC transcode on the GPU, so the CPU request stays small.
+# generic-cdi-plugin advertises nvidia.com/gpu-all with two slots.
+# Ollama holds one and Jellyfin the other. Both get the whole card.
+resources:
+  requests:
+    cpu: 500m
+    memory: 1Gi
+  limits:
+    memory: 6Gi
+    nvidia.com/gpu-all: 1

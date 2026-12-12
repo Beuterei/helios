@@ -33,6 +33,10 @@ spec:
       defaultClass: false
       # Bulk data. A deleted claim leaves its directory on the pool until removed by hand.
       reclaimPolicy: Retain
+      # <namespace>/<claim> under the pool, so files can be copied in on the host.
+      # A claim recreated under the same name gets the same directory back.
+      # Parameters are immutable: a change needs `kubectl delete sc raid` before the reconcile.
+      pathPattern: "{{ .PVC.Namespace }}/{{ .PVC.Name }}/"
     nodePathMap:
       - node: DEFAULT_PATH_FOR_NON_LISTED_NODES
         paths:
