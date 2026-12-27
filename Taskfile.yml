@@ -19,6 +19,7 @@ tasks:
       - kustomize build platform/cloudflared > /dev/null
       - kustomize build platform/velero > /dev/null
       - kustomize build platform/cloudnative-pg > /dev/null
+      - kustomize build platform/monitoring > /dev/null
       - helm template generic-cdi-plugin charts/generic-cdi-plugin --namespace kube-system > /dev/null
       - helm template paperless charts/paperless --namespace paperless > /dev/null
       - helm template pocket-id charts/pocket-id --namespace pocket-id > /dev/null
@@ -30,6 +31,7 @@ tasks:
       - helm template jellyfin charts/jellyfin --namespace jellyfin > /dev/null
       - kustomize build apps > /dev/null
       - kustomize build certs > /dev/null
+      - kustomize build monitoring > /dev/null
       - kustomize build secrets > /dev/null
       - shellcheck charts/paperless/files/default-groups.sh
       - test -z "$(grep -L '^sops:' secrets/*.enc.yaml)"
@@ -50,6 +52,8 @@ tasks:
       - flux diff kustomization cloudnative-pg --path ./platform/cloudnative-pg || [ $? -eq 1 ]
       - flux diff kustomization apps --path ./apps || [ $? -eq 1 ]
       - flux diff kustomization certs --path ./certs || [ $? -eq 1 ]
+      - flux diff kustomization monitoring-stack --path ./platform/monitoring || [ $? -eq 1 ]
+      - flux diff kustomization monitoring --path ./monitoring || [ $? -eq 1 ]
 
   reconcile:
     desc: Make Flux fetch the pushed commit and apply it now

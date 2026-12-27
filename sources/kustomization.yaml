@@ -14,3 +14,5 @@ resources:
   - velero.yaml
   - cloudnative-pg.yaml
   - local-path-provisioner.yaml
+  - grafana-operator.yaml
+  - kube-prometheus-stack.yaml

@@ -1,0 +1,34 @@
+# Runs Grafana and loads its datasources and dashboards from the objects in the monitoring layer.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: grafana-operator
+  namespace: monitoring
+spec:
+  interval: 1h
+  timeout: 10m
+  chartRef:
+    kind: OCIRepository
+    name: grafana-operator
+    namespace: flux-system
+  driftDetection:
+    mode: enabled
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    # The chart ships its CRDs as templates, so each upgrade applies them.
+    # Immutable CRDs would need a manual kubectl apply on every upgrade.
+    crds:
+      immutable: false
+    # Grafana keeps no claim, so a restarted pod is empty until the next resync loads it again.
+    defaultResyncPeriod: 1m
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 256Mi

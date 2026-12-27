@@ -1,0 +1,20 @@
+# CRDs must be Ready before the monitoring layer applies Grafana objects and rules.
+# Alertmanager mounts the healthchecks secret, so this waits for secrets.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: monitoring-stack
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: namespaces
+    - name: sources
+    - name: secrets
+  interval: 10m
+  path: ./platform/monitoring
+  prune: true
+  wait: true
+  timeout: 15m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

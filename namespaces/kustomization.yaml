@@ -20,3 +20,4 @@ resources:
   - isponsorblocktv.yaml
   - home-assistant.yaml
   - jellyfin.yaml
+  - monitoring.yaml

@@ -20,6 +20,8 @@ Put a manifest in the directory that matches its kind.
 | `platform/cloudflared` | cloudflared HelmRelease and its egress NetworkPolicy | The tunnel token, the app Ingress |
 | `platform/velero` | Velero HelmRelease | The S3 secret, the claims it copies |
 | `platform/cloudnative-pg` | CloudNativePG and Barman Cloud HelmReleases | The S3 secret, the app Clusters |
+| `platform/monitoring` | Grafana Operator and kube-prometheus-stack HelmReleases | Grafana objects, rules, the healthchecks secret |
+| `monitoring` | Grafana objects, dashboard JSON, PrometheusRules, NetworkPolicies | The operators, Secrets, chart sources |
 | `apps` | Workload HelmReleases, and NetworkPolicies for upstream charts | Namespaces, sources, ConfigMaps, Issuers |
 | `certs` | `ClusterIssuer`, `Certificate` | cert-manager, Ingress |
 | `secrets` | SOPS `*.enc.yaml` | Plaintext, issuers |

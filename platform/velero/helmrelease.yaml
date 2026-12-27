@@ -125,6 +125,8 @@ spec:
             - velero
             - cnpg-system
             - jellyfin
+            # Metrics rebuild, and Grafana keeps no claim.
+            - monitoring
           # Secrets are in git. The bucket must not hold them.
           excludedNamespaceScopedResources:
             - secrets
@@ -154,6 +156,7 @@ spec:
             - cnpg-system
             # Jellyfin: the media is too large for the bucket. Its config claim is left out with it.
             - jellyfin
+            - monitoring
           excludedNamespaceScopedResources:
             - secrets
           snapshotVolumes: false

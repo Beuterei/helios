@@ -1,6 +1,6 @@
 # velero
 
-Copies mounted claim files to object storage. Cron schedules in the HelmRelease run a daily backup and a monthly backup. Kopia stores the file data. Postgres volumes are left out; [cloudnative-pg](cloudnative-pg.md) stores those databases. The paperless broker, the norish cache, and the Ollama claim are left out because those files can be rebuilt or pulled. The `jellyfin` namespace is excluded whole: the media is too large for the bucket, and its config goes with it. A claim is copied only while a pod has it mounted. The copy reads the live files, so a file can be mid-write. Open WebUI keeps its accounts in SQLite on the claim. Pocket ID accounts are in Postgres, and that claim is left out.
+Copies mounted claim files to object storage. Cron schedules in the HelmRelease run a daily backup and a monthly backup. Kopia stores the file data. Postgres volumes are left out; [cloudnative-pg](cloudnative-pg.md) stores those databases. The paperless broker, the norish cache, and the Ollama claim are left out because those files can be rebuilt or pulled. The `jellyfin` namespace is excluded whole: the media is too large for the bucket, and its config goes with it. The `monitoring` namespace is excluded too, because metrics history is not worth the bucket and Grafana keeps no claim. A claim is copied only while a pod has it mounted. The copy reads the live files, so a file can be mid-write. Open WebUI keeps its accounts in SQLite on the claim. Pocket ID accounts are in Postgres, and that claim is left out.
 
 ## Flux
 
@@ -25,7 +25,7 @@ task sops:edit -- secrets/velero.enc.yaml
 
 ## Check
 
-HelmRelease `velero` is Ready, BackupStorageLocation `default` is Available, and the latest Backup from Schedule `velero-daily` is Completed.
+HelmRelease `velero` is Ready, BackupStorageLocation `default` is Available, and the latest Backup from Schedule `velero-daily` is Completed. The healthchecks.io volumes check stays up while the daily and monthly backups are fresh. See [monitoring](monitoring.md).
 
 ## Restore
 

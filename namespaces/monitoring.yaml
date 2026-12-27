@@ -1,0 +1,8 @@
+# node-exporter reads the host through hostPath, hostPID, and the host network.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/warn: restricted

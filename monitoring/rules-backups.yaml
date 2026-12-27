@@ -1,0 +1,96 @@
+# Each Heartbeat alert fires only while its backups are fresh and healthy, and Alertmanager pings healthchecks.io for it.
+# A stale or failed backup, a missing series, or a dead pipeline all stop the ping the same way.
+# The other alerts name what broke. Alertmanager drops them, and Grafana shows them.
+# The freshness limits leave room for a daily run that takes hours longer than usual.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: backups
+spec:
+  groups:
+    - name: backups
+      rules:
+        - record: velero:backup_last_completed_timestamp_seconds
+          expr: |
+            max by (schedule) (
+              kube_velero_backup_completion_timestamp_seconds
+              * on (namespace, name) group_left () (kube_velero_backup_phase{phase="Completed"} == 1)
+            )
+        - record: velero:backup_last_failed_timestamp_seconds
+          expr: |
+            max by (schedule) (
+              kube_velero_backup_completion_timestamp_seconds
+              * on (namespace, name) group_left () (kube_velero_backup_phase{phase=~"PartiallyFailed|Failed"} == 1)
+            )
+        - record: cnpg:backup_last_completed_timestamp_seconds
+          expr: max by (namespace) (kube_cnpg_objectstore_last_successful_backup_timestamp_seconds)
+        # One series per namespace whose Cluster has a fresh base backup, a successful last backup, and working WAL archiving.
+        - record: cnpg:backup_healthy
+          expr: |
+            group by (namespace) (time() - cnpg:backup_last_completed_timestamp_seconds < 30 * 3600)
+            and on (namespace) (max by (namespace) (kube_cnpg_cluster_condition{type="LastBackupSucceeded"}) == 1)
+            and on (namespace) (max by (namespace) (kube_cnpg_cluster_condition{type="ContinuousArchiving"}) == 1)
+
+        - alert: HeartbeatVolumes
+          expr: |
+            (time() - velero:backup_last_completed_timestamp_seconds{schedule="velero-daily"} < 30 * 3600)
+            and on () (time() - velero:backup_last_completed_timestamp_seconds{schedule="velero-monthly"} < 32 * 86400)
+            unless on () (velero:backup_last_failed_timestamp_seconds > on (schedule) velero:backup_last_completed_timestamp_seconds)
+          labels:
+            severity: none
+          annotations:
+            summary: Velero backups are fresh. Alertmanager pings healthchecks.io while this fires.
+        # Every Cluster the API lists must be healthy, so a new database is covered without a count to update.
+        - alert: HeartbeatPostgres
+          expr: |
+            count(group by (namespace) (kube_cnpg_cluster_condition)) > 0
+            unless on () (group by (namespace) (kube_cnpg_cluster_condition) unless on (namespace) cnpg:backup_healthy)
+          labels:
+            severity: none
+          annotations:
+            summary: Postgres backups are fresh. Alertmanager pings healthchecks.io while this fires.
+
+        - alert: VeleroBackupStale
+          expr: |
+            time() - velero:backup_last_completed_timestamp_seconds{schedule="velero-daily"} > 30 * 3600
+            or time() - velero:backup_last_completed_timestamp_seconds{schedule="velero-monthly"} > 32 * 86400
+          labels:
+            severity: warning
+          annotations:
+            summary: The last completed {{ $labels.schedule }} backup is {{ $value | humanizeDuration }} old.
+        - alert: VeleroBackupMissing
+          expr: |
+            absent(velero:backup_last_completed_timestamp_seconds{schedule="velero-daily"})
+            or absent(velero:backup_last_completed_timestamp_seconds{schedule="velero-monthly"})
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: No completed Velero backup is listed for one schedule.
+        - alert: VeleroBackupFailed
+          expr: velero:backup_last_failed_timestamp_seconds > on (schedule) velero:backup_last_completed_timestamp_seconds
+          labels:
+            severity: warning
+          annotations:
+            summary: The latest {{ $labels.schedule }} backup failed or partially failed.
+        - alert: PostgresBackupStale
+          expr: |
+            group by (namespace) (kube_cnpg_cluster_condition)
+            unless on (namespace) (time() - cnpg:backup_last_completed_timestamp_seconds < 30 * 3600)
+          labels:
+            severity: warning
+          annotations:
+            summary: Cluster postgres in {{ $labels.namespace }} has no base backup in the object store newer than the limit.
+        - alert: PostgresBackupFailed
+          expr: kube_cnpg_cluster_condition{type="LastBackupSucceeded"} == 0
+          labels:
+            severity: warning
+          annotations:
+            summary: The last backup of Cluster {{ $labels.name }} in {{ $labels.namespace }} failed.
+        - alert: PostgresWALArchivingFailing
+          expr: kube_cnpg_cluster_condition{type="ContinuousArchiving"} == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: Cluster {{ $labels.name }} in {{ $labels.namespace }} cannot archive WAL.

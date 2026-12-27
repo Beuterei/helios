@@ -17,6 +17,8 @@ Before finishing a change that adds, moves, or deletes manifests, render every t
 | `platform/cloudflared` | `HelmRelease`, `NetworkPolicy` |
 | `platform/velero` | `HelmRelease` |
 | `platform/cloudnative-pg` | `HelmRelease` |
+| `platform/monitoring` | `HelmRelease` |
+| `monitoring` | `Grafana`, `GrafanaDatasource`, `GrafanaDashboard`, `PrometheusRule`, `NetworkPolicy`, generated dashboard `ConfigMap` |
 | `apps` | `HelmRelease`, `NetworkPolicy` |
 | `certs` | `ClusterIssuer`, `Certificate` |
 | `secrets` | `Secret` |
@@ -30,5 +32,5 @@ Also check:
 
 - A HelmRelease's chart repo lives in `sources/`, not beside the release.
 - A `Namespace` lives in `namespaces/`, not in the HelmRelease file.
-- `dependsOn` matches the README apply order: dns waits on namespaces and sources; platform waits on dns; cert-manager waits on namespaces and sources; secrets waits on namespaces; certs waits on cert-manager and secrets; apps waits on platform, certs, and secrets; cloudflared waits on secrets; backups waits on secrets.
+- `dependsOn` matches the README apply order: dns waits on namespaces and sources; platform waits on dns; cert-manager waits on namespaces and sources; secrets waits on namespaces; certs waits on cert-manager and secrets; apps waits on platform, certs, and secrets; cloudflared waits on secrets; backups waits on secrets; monitoring-stack waits on namespaces, sources, and secrets; monitoring waits on monitoring-stack, certs, and secrets.
 - `README.md` Layout and `Taskfile.yml` `build`/`diff` list the same paths as `clusters/helios/*.yaml` (except `flux-system/`, and except `secrets` in `diff`).

@@ -12,7 +12,7 @@ The SOPS secret in `cnpg-system` holds the object store access key, secret key, 
 
 ## Check
 
-HelmReleases `cloudnative-pg` and `plugin-barman-cloud` are Ready. Cluster `postgres` in each app namespace is Healthy, and its daily `Backup` reaches Completed.
+HelmReleases `cloudnative-pg` and `plugin-barman-cloud` are Ready. Cluster `postgres` in each app namespace is Healthy, and its daily `Backup` reaches Completed. The healthchecks.io postgres check stays up while every Cluster has a fresh base backup and archives WAL. See [monitoring](monitoring.md).
 
 ## Restore
 

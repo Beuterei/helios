@@ -27,11 +27,13 @@ Each service has one rebuild procedure in `docs/`. Flux applies the manifests, s
 | isponsorblocktv | `isponsorblocktv` | [docs/isponsorblocktv.md](docs/isponsorblocktv.md) |
 | home-assistant | `home-assistant` | [docs/home-assistant.md](docs/home-assistant.md) |
 | jellyfin | `jellyfin` | [docs/jellyfin.md](docs/jellyfin.md) |
+| kube-prometheus-stack | `monitoring` | [docs/monitoring.md](docs/monitoring.md) |
+| grafana | `monitoring` | [docs/grafana.md](docs/grafana.md) |
 
 ## Request path
 
 A LAN browser asks Blocky, which answers every published name with this node, so the browser opens Traefik. Traefik sends the Pocket ID host to Pocket ID and the WebDAV host to WebDAV. The Open WebUI, Paperless, and Norish hosts go to that namespace's oauth2-proxy, which proxies to the app. Without a session the gate redirects the browser to Pocket ID, which returns it to `/oauth2/callback` on the same host before the gate proxies to the app. An internet browser reaches Cloudflare and then cloudflared, and the tunnel serves only the Pocket ID host and the Norish gate.
-A LAN browser asks Blocky, which answers every published name with this node, so the browser opens Traefik. Traefik sends the Pocket ID host to Pocket ID, the WebDAV host to WebDAV, and the Home Assistant, Zigbee2MQTT, and Jellyfin hosts to those apps, which use their own sign-in. The Open WebUI, Paperless, and Norish hosts go to that namespace's oauth2-proxy, which proxies to the app. Without a session the gate redirects the browser to Pocket ID, which returns it to `/oauth2/callback` on the same host before the gate proxies to the app. An internet browser reaches Cloudflare and then cloudflared, and the tunnel serves only the Pocket ID host and the Norish gate.
+A LAN browser asks Blocky, which answers every published name with this node, so the browser opens Traefik. Traefik sends the Pocket ID host to Pocket ID, the WebDAV host to WebDAV, and the Home Assistant, Zigbee2MQTT, and Jellyfin hosts to those apps, which use their own sign-in. The Grafana host goes to Grafana, which sends the browser to Pocket ID itself. The Open WebUI, Paperless, and Norish hosts go to that namespace's oauth2-proxy, which proxies to the app. Without a session the gate redirects the browser to Pocket ID, which returns it to `/oauth2/callback` on the same host before the gate proxies to the app. An internet browser reaches Cloudflare and then cloudflared, and the tunnel serves only the Pocket ID host and the Norish gate.
 
 ```mermaid
 flowchart TB
@@ -70,6 +72,10 @@ flowchart TB
     jellyfin[Jellyfin]
   end
 
+  subgraph metrics [grafana.luisbeu.de]
+    grafana[Grafana]
+  end
+
   traefik --> chatgate
   traefik --> docgate
   traefik --> recipegate
@@ -78,12 +84,14 @@ flowchart TB
   traefik --> hass
   traefik --> z2m
   traefik --> jellyfin
+  traefik --> grafana
   cloudflared --> recipegate
   cloudflared --> pocket
 
   chatgate -.->|sign-in| pocket
   docgate -.->|sign-in| pocket
   recipegate -.->|sign-in| pocket
+  grafana -.->|sign-in| pocket
 ```
 
 ## Operate
@@ -117,7 +125,8 @@ Each directory holds one kind of object, so new YAML goes in the directory that 
 | **Namespaces** | `Namespace` objects and the `edge` PriorityClass | Anything that lives inside a namespace |
 | **Sources** | `HelmRepository` / `OCIRepository` | The HelmReleases that consume them |
 | **DNS** | Blocky HelmRelease | The CoreDNS override, chart source, Namespace |
-| **Platform** | Cluster operators, the Cloudflare Tunnel, node plugins, the CoreDNS override, Velero, and CloudNativePG | User-facing apps, Blocky, Certificates, Secrets |
+| **Platform** | Cluster operators, the Cloudflare Tunnel, node plugins, the CoreDNS override, Velero, CloudNativePG, and the monitoring stack | User-facing apps, Blocky, Certificates, Secrets |
+| **Monitoring** | Grafana, its datasources and dashboards, alert rules, and the `monitoring` NetworkPolicies | The operators and Prometheus that read them, Secrets |
 | **Apps** | Workload HelmReleases and NetworkPolicies for upstream charts | Chart sources, ClusterIssuers, cluster config |
 | **Secrets** | SOPS-encrypted `Secret` manifests (`*.enc.yaml`) | ClusterIssuers, Certificates, plaintext |
 | **Certs** | `ClusterIssuer` and `Certificate` | cert-manager itself, Ingress, apps that mount the TLS secret |
@@ -139,6 +148,8 @@ Flux layers (`clusters/helios/*.yaml`) wire these together without containing th
 | `platform/cloudflared` | cloudflared HelmRelease and its egress allowlist (own Flux layer; waits for the tunnel token) |
 | `platform/velero` | Velero schedules and the node agent (own Flux layer; waits for the S3 secret) |
 | `platform/cloudnative-pg` | CloudNativePG and the Barman Cloud plugin (own Flux layer; waits for cert-manager) |
+| `platform/monitoring` | Grafana Operator and kube-prometheus-stack (own Flux layer, so CRDs are Ready before the `monitoring` objects) |
+| `monitoring` | Grafana, datasources, dashboards, backup heartbeat rules, and NetworkPolicies |
 | `apps` | Workload HelmReleases and NetworkPolicies for upstream charts |
 | `certs` | Let's Encrypt `ClusterIssuer` and `Certificate` |
 | `secrets` | Matches `.sops.yaml`; commit only `*.enc.yaml` |
@@ -168,8 +179,10 @@ Flux layers (`clusters/helios/*.yaml`) wire these together without containing th
 9. **apps** — waits for namespaces, sources, platform, certs, secrets, and cloudnative-pg, then workloads
 10. **cloudflared** — waits for namespaces, sources, and secrets, then the remotely managed tunnel
 11. **backups** — waits for namespaces and secrets, then Velero
+12. **monitoring-stack** — waits for namespaces, sources, and secrets, then the Grafana Operator and kube-prometheus-stack
+13. **monitoring** — waits for monitoring-stack, certs, and secrets, then Grafana, dashboards, and the backup heartbeat rules
 
-Apps that mount the TLS secret wait for **certs**, and apps that read SOPS secrets wait for **secrets**. Backups do not gate apps.
+Apps that mount the TLS secret wait for **certs**, and apps that read SOPS secrets wait for **secrets**. Backups and monitoring do not gate apps.
 
 ## Rebuild
 

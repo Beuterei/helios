@@ -1,0 +1,266 @@
+# Prometheus, Alertmanager, node-exporter, and kube-state-metrics.
+# The Grafana Operator runs Grafana, so the bundled Grafana is off.
+# Alertmanager mounts the healthchecks SOPS secret, so this layer waits for secrets.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kube-prometheus-stack
+  namespace: monitoring
+spec:
+  interval: 1h
+  timeout: 15m
+  chartRef:
+    kind: OCIRepository
+    name: kube-prometheus-stack
+    namespace: flux-system
+  driftDetection:
+    mode: enabled
+  install:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  upgrade:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  values:
+    grafana:
+      enabled: false
+
+    # k3s runs these in its own process, so there is nothing to scrape.
+    kubeEtcd:
+      enabled: false
+    kubeControllerManager:
+      enabled: false
+    kubeScheduler:
+      enabled: false
+    kubeProxy:
+      enabled: false
+    defaultRules:
+      rules:
+        etcd: false
+        kubeControllerManager: false
+        kubeSchedulerAlerting: false
+        kubeSchedulerRecording: false
+        kubeProxy: false
+
+    prometheus:
+      prometheusSpec:
+        # Monitors and rules are picked up from every namespace, not only those labeled for this release.
+        serviceMonitorSelectorNilUsesHelmValues: false
+        podMonitorSelectorNilUsesHelmValues: false
+        ruleSelectorNilUsesHelmValues: false
+        probeSelectorNilUsesHelmValues: false
+        scrapeConfigSelectorNilUsesHelmValues: false
+        retention: 30d
+        # Below the claim size, so the database stops growing before the volume is full.
+        retentionSize: 18GB
+        # local-path on the NVMe: the TSDB writes constantly, and the pool disks would stay awake.
+        # Velero excludes the namespace, so the claim is not copied.
+        storageSpec:
+          volumeClaimTemplate:
+            spec:
+              accessModes:
+                - ReadWriteOnce
+              storageClassName: local-path
+              resources:
+                requests:
+                  storage: 20Gi
+        resources:
+          requests:
+            cpu: 100m
+            memory: 512Mi
+          limits:
+            memory: 2Gi
+
+    alertmanager:
+      alertmanagerSpec:
+        # Mounted under /etc/alertmanager/secrets/healthchecks.
+        secrets:
+          - healthchecks
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+      # Each heartbeat alert fires while its check is healthy.
+      # Alertmanager repeats it as a ping, so a missing ping means a failed check or a dead pipeline.
+      # Every other alert goes nowhere until a notification channel is chosen.
+      config:
+        route:
+          receiver: "null"
+          group_by:
+            - alertname
+          routes:
+            - receiver: healthchecks-watchdog
+              matchers:
+                - alertname = "Watchdog"
+              group_wait: 0s
+              group_interval: 1m
+              repeat_interval: 5m
+            - receiver: healthchecks-volumes
+              matchers:
+                - alertname = "HeartbeatVolumes"
+              group_wait: 0s
+              group_interval: 1m
+              repeat_interval: 5m
+            - receiver: healthchecks-postgres
+              matchers:
+                - alertname = "HeartbeatPostgres"
+              group_wait: 0s
+              group_interval: 1m
+              repeat_interval: 5m
+        # A resolved notification would reach healthchecks.io as a success ping, so it is never sent.
+        receivers:
+          - name: "null"
+          - name: healthchecks-watchdog
+            webhook_configs:
+              - url_file: /etc/alertmanager/secrets/healthchecks/watchdog-ping-url
+                send_resolved: false
+          - name: healthchecks-volumes
+            webhook_configs:
+              - url_file: /etc/alertmanager/secrets/healthchecks/volumes-ping-url
+                send_resolved: false
+          - name: healthchecks-postgres
+            webhook_configs:
+              - url_file: /etc/alertmanager/secrets/healthchecks/postgres-ping-url
+                send_resolved: false
+
+    prometheusOperator:
+      resources:
+        requests:
+          cpu: 20m
+          memory: 64Mi
+        limits:
+          memory: 256Mi
+
+    # Backup state is read from the API objects, not from the Velero and Postgres pods.
+    # Velero resets its backup metrics on restart, and the objects keep their status.
+    kube-state-metrics:
+      rbac:
+        extraRules:
+          - apiGroups:
+              - velero.io
+            resources:
+              - backups
+            verbs:
+              - list
+              - watch
+          - apiGroups:
+              - postgresql.cnpg.io
+            resources:
+              - clusters
+            verbs:
+              - list
+              - watch
+          - apiGroups:
+              - barmancloud.cnpg.io
+            resources:
+              - objectstores
+            verbs:
+              - list
+              - watch
+      customResourceState:
+        enabled: true
+        config:
+          kind: CustomResourceStateMetrics
+          spec:
+            resources:
+              - groupVersionKind:
+                  group: velero.io
+                  version: v1
+                  kind: Backup
+                labelsFromPath:
+                  namespace: [metadata, namespace]
+                  name: [metadata, name]
+                  schedule: [metadata, labels, velero.io/schedule-name]
+                metricNamePrefix: kube_velero_backup
+                metrics:
+                  - name: phase
+                    help: Phase of a Velero Backup.
+                    each:
+                      type: StateSet
+                      stateSet:
+                        labelName: phase
+                        path: [status, phase]
+                        list:
+                          - New
+                          - Queued
+                          - ReadyToStart
+                          - InProgress
+                          - WaitingForPluginOperations
+                          - WaitingForPluginOperationsPartiallyFailed
+                          - Finalizing
+                          - FinalizingPartiallyFailed
+                          - Completed
+                          - PartiallyFailed
+                          - Failed
+                          - FailedValidation
+                          - Deleting
+                  - name: completion_timestamp_seconds
+                    help: Time a Velero Backup finished, whatever its phase.
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, completionTimestamp]
+              - groupVersionKind:
+                  group: postgresql.cnpg.io
+                  version: v1
+                  kind: Cluster
+                labelsFromPath:
+                  namespace: [metadata, namespace]
+                  name: [metadata, name]
+                metricNamePrefix: kube_cnpg_cluster
+                metrics:
+                  - name: condition
+                    help: Condition of a CloudNativePG Cluster.
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, conditions]
+                        labelsFromPath:
+                          type: [type]
+                        valueFrom: [status]
+              # The app charts name the Barman server after the Cluster, postgres.
+              - groupVersionKind:
+                  group: barmancloud.cnpg.io
+                  version: v1
+                  kind: ObjectStore
+                labelsFromPath:
+                  namespace: [metadata, namespace]
+                  name: [metadata, name]
+                metricNamePrefix: kube_cnpg_objectstore
+                metrics:
+                  - name: last_successful_backup_timestamp_seconds
+                    help: Last successful base backup in the object store.
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, serverRecoveryWindow, postgres, lastSuccessfulBackupTime]
+                  - name: last_failed_backup_timestamp_seconds
+                    help: Last failed base backup in the object store.
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, serverRecoveryWindow, postgres, lastFailedBackupTime]
+                  - name: first_recoverability_point_seconds
+                    help: Earliest point the object store can recover to.
+                    each:
+                      type: Gauge
+                      gauge:
+                        path: [status, serverRecoveryWindow, postgres, firstRecoverabilityPoint]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 64Mi
+        limits:
+          memory: 256Mi
+
+    prometheus-node-exporter:
+      resources:
+        requests:
+          cpu: 20m
+          memory: 32Mi
+        limits:
+          memory: 128Mi
