@@ -1,6 +1,6 @@
 # pocket-id
 
-Identity provider for Paperless, Open WebUI, Norish, and Grafana. Their username forms are off, and sign-in is a passkey. Accounts are in Postgres, which [velero](velero.md) leaves out. The claim holds uploads, which Velero copies.
+Identity provider for Paperless, Open WebUI, Norish, Grafana, and Jellyfin. Sign-in is a passkey, and the username forms are off everywhere except Jellyfin. Accounts are in Postgres, which [velero](velero.md) leaves out. The claim holds uploads, which Velero copies.
 
 ## Flux
 
@@ -12,7 +12,7 @@ The Pocket ID SOPS secret holds the encryption key. The database password is in 
 
 ## Sign-in
 
-A user can open an app only as a member of a group allowed on that client. The token carries the group **name**, while the friendly name is only a label. **paperless**, **open_webui**, **norish**, and **grafana** are normal users of that app, and **admins** can open each app as its admin. Users are added under **Administration → Users** and groups under **Administration → User Groups**.
+A user can open an app only as a member of a group allowed on that client. The token carries the group **name**, while the friendly name is only a label. **paperless**, **open_webui**, **norish**, **grafana**, and **jellyfin** are normal users of that app, and **admins** can open each app as its admin. Users are added under **Administration → Users** and groups under **Administration → User Groups**.
 
 ## Rebuild
 
@@ -25,7 +25,7 @@ task sops:edit -- secrets/pocket-id.enc.yaml
 
 3. Reconcile and wait until the claims are Bound.
 4. On an empty database, open the Ingress host and create the admin passkey. The database is a CloudNativePG cluster. To bring it back, follow [cloudnative-pg](cloudnative-pg.md).
-5. Create the groups `admins`, `paperless`, `open_webui`, `norish`, and `grafana`, keeping the name the form fills in. Put the admin in all of them.
+5. Create the groups `admins`, `paperless`, `open_webui`, `norish`, `grafana`, and `jellyfin`, keeping the name the form fills in. Put the admin in all of them.
 6. Create a confidential client for each app. Choose **Set custom client ID** and use `paperless`, `open-webui`, and `norish`. Turn PKCE on. Each host is the app's gate `host` in `apps/oauth2-proxy-<app>.yaml`. Callback URLs:
 
 - Paperless: `https://<host>/accounts/oidc/pocket-id/login/callback/`
@@ -36,7 +36,7 @@ Add the session-gate callback `https://<host>/oauth2/callback` on the same clien
 
 On the Paperless client, allow `paperless` and `admins`. On the Open WebUI client, allow `open_webui` and `admins`. On the Norish client, allow `norish` and `admins`.
 
-Grafana has no session gate and its own client. See [grafana](grafana.md).
+Grafana has no session gate and its own client. See [grafana](grafana.md). Jellyfin is set up the same way, in [jellyfin](jellyfin.md).
 
 7. Copy each client secret into that app's gate secret. Pocket ID shows the secret only once.
 

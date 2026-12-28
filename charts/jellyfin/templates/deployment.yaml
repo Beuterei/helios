@@ -73,6 +73,10 @@ spec:
             - name: media
               mountPath: /media
               readOnly: true
+            # The plugin setting Client Secret File names this path.
+            - name: oidc
+              mountPath: /run/secrets/jellyfin-oidc
+              readOnly: true
       volumes:
         - name: config
           persistentVolumeClaim:
@@ -83,3 +87,6 @@ spec:
         - name: media
           persistentVolumeClaim:
             claimName: jellyfin-media
+        - name: oidc
+          secret:
+            secretName: {{ .Values.secretName }}

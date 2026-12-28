@@ -1,4 +1,6 @@
-# Jellyfin 12 has no OpenID Connect, so it signs in with its own accounts.
+# The OpenID Connect plugin reads the Pocket ID client secret from this Secret.
+secretName: jellyfin-oidc
+
 image:
   repository: docker.io/jellyfin/jellyfin
   tag: "12.4"

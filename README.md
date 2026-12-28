@@ -33,7 +33,7 @@ Each service has one rebuild procedure in `docs/`. Flux applies the manifests, s
 ## Request path
 
 A LAN browser asks Blocky, which answers every published name with this node, so the browser opens Traefik. Traefik sends the Pocket ID host to Pocket ID and the WebDAV host to WebDAV. The Open WebUI, Paperless, and Norish hosts go to that namespace's oauth2-proxy, which proxies to the app. Without a session the gate redirects the browser to Pocket ID, which returns it to `/oauth2/callback` on the same host before the gate proxies to the app. An internet browser reaches Cloudflare and then cloudflared, and the tunnel serves only the Pocket ID host and the Norish gate.
-A LAN browser asks Blocky, which answers every published name with this node, so the browser opens Traefik. Traefik sends the Pocket ID host to Pocket ID, the WebDAV host to WebDAV, and the Home Assistant, Zigbee2MQTT, and Jellyfin hosts to those apps, which use their own sign-in. The Grafana host goes to Grafana, which sends the browser to Pocket ID itself. The Open WebUI, Paperless, and Norish hosts go to that namespace's oauth2-proxy, which proxies to the app. Without a session the gate redirects the browser to Pocket ID, which returns it to `/oauth2/callback` on the same host before the gate proxies to the app. An internet browser reaches Cloudflare and then cloudflared, and the tunnel serves only the Pocket ID host and the Norish gate.
+A LAN browser asks Blocky, which answers every published name with this node, so the browser opens Traefik. Traefik sends the Pocket ID host to Pocket ID, the WebDAV host to WebDAV, and the Home Assistant and Zigbee2MQTT hosts to those apps, which use their own sign-in. The Grafana and Jellyfin hosts go to those apps, which send the browser to Pocket ID themselves. The Open WebUI, Paperless, and Norish hosts go to that namespace's oauth2-proxy, which proxies to the app. Without a session the gate redirects the browser to Pocket ID, which returns it to `/oauth2/callback` on the same host before the gate proxies to the app. An internet browser reaches Cloudflare and then cloudflared, and the tunnel serves only the Pocket ID host and the Norish gate.
 
 ```mermaid
 flowchart TB
@@ -92,6 +92,7 @@ flowchart TB
   docgate -.->|sign-in| pocket
   recipegate -.->|sign-in| pocket
   grafana -.->|sign-in| pocket
+  jellyfin -.->|sign-in| pocket
 ```
 
 ## Operate

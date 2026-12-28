@@ -1,4 +1,4 @@
-# No SOPS secret: Jellyfin keeps its accounts in the config claim.
+# The SOPS secret holds only the Pocket ID client secret, because Jellyfin keeps its accounts and plugin settings in the config claim.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
