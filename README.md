@@ -27,13 +27,14 @@ Each service has one rebuild procedure in `docs/`. Flux applies the manifests, s
 | isponsorblocktv | `isponsorblocktv` | [docs/isponsorblocktv.md](docs/isponsorblocktv.md) |
 | home-assistant | `home-assistant` | [docs/home-assistant.md](docs/home-assistant.md) |
 | jellyfin | `jellyfin` | [docs/jellyfin.md](docs/jellyfin.md) |
+| bentopdf | `bentopdf` | [docs/bentopdf.md](docs/bentopdf.md) |
 | kube-prometheus-stack | `monitoring` | [docs/monitoring.md](docs/monitoring.md) |
 | grafana | `monitoring` | [docs/grafana.md](docs/grafana.md) |
 
 ## Request path
 
 A LAN browser asks Blocky, which answers every published name with this node, so the browser opens Traefik. Traefik sends the Pocket ID host to Pocket ID and the WebDAV host to WebDAV. The Open WebUI, Paperless, and Norish hosts go to that namespace's oauth2-proxy, which proxies to the app. Without a session the gate redirects the browser to Pocket ID, which returns it to `/oauth2/callback` on the same host before the gate proxies to the app. An internet browser reaches Cloudflare and then cloudflared, and the tunnel serves only the Pocket ID host and the Norish gate.
-A LAN browser asks Blocky, which answers every published name with this node, so the browser opens Traefik. Traefik sends the Pocket ID host to Pocket ID, the WebDAV host to WebDAV, and the Home Assistant and Zigbee2MQTT hosts to those apps, which use their own sign-in. The Grafana and Jellyfin hosts go to those apps, which send the browser to Pocket ID themselves. The Open WebUI, Paperless, and Norish hosts go to that namespace's oauth2-proxy, which proxies to the app. Without a session the gate redirects the browser to Pocket ID, which returns it to `/oauth2/callback` on the same host before the gate proxies to the app. An internet browser reaches Cloudflare and then cloudflared, and the tunnel serves only the Pocket ID host and the Norish gate.
+A LAN browser asks Blocky, which answers every published name with this node, so the browser opens Traefik. Traefik sends the Pocket ID host to Pocket ID, the WebDAV host to WebDAV, and the Home Assistant and Zigbee2MQTT hosts to those apps, which use their own sign-in. The Grafana and Jellyfin hosts go to those apps, which send the browser to Pocket ID themselves. The BentoPDF host goes to that app, which has no sign-in. The Open WebUI, Paperless, and Norish hosts go to that namespace's oauth2-proxy, which proxies to the app. Without a session the gate redirects the browser to Pocket ID, which returns it to `/oauth2/callback` on the same host before the gate proxies to the app. An internet browser reaches Cloudflare and then cloudflared, and the tunnel serves only the Pocket ID host and the Norish gate.
 
 ```mermaid
 flowchart TB
@@ -72,6 +73,10 @@ flowchart TB
     jellyfin[Jellyfin]
   end
 
+  subgraph pdf [pdf.luisbeu.de]
+    bentopdf[BentoPDF]
+  end
+
   subgraph metrics [grafana.luisbeu.de]
     grafana[Grafana]
   end
@@ -84,6 +89,7 @@ flowchart TB
   traefik --> hass
   traefik --> z2m
   traefik --> jellyfin
+  traefik --> bentopdf
   traefik --> grafana
   cloudflared --> recipegate
   cloudflared --> pocket
@@ -161,6 +167,7 @@ Flux layers (`clusters/helios/*.yaml`) wire these together without containing th
 | `charts/oauth2-proxy` | Chart for the Pocket ID session gate; the releases live in `apps` |
 | `charts/isponsorblocktv` | Chart for iSponsorBlockTV; the release lives in `apps` |
 | `charts/home-assistant` | Chart for Home Assistant, Zigbee2MQTT, Mosquitto, and its Postgres; the release lives in `apps` |
+| `charts/bentopdf` | Chart for BentoPDF; the release lives in `apps` |
 | `docs` | Rebuild procedure and docs for each service |
 | `Taskfile.yml` | `build`, `diff`, `reconcile`, `status`, `sops:encrypt`, `sops:edit`, `sops:decrypt`, `backup:restore` |
 

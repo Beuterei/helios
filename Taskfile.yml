@@ -29,6 +29,7 @@ tasks:
       - helm template isponsorblocktv charts/isponsorblocktv --namespace isponsorblocktv > /dev/null
       - helm template home-assistant charts/home-assistant --namespace home-assistant > /dev/null
       - helm template jellyfin charts/jellyfin --namespace jellyfin > /dev/null
+      - helm template bentopdf charts/bentopdf --namespace bentopdf > /dev/null
       - kustomize build apps > /dev/null
       - kustomize build certs > /dev/null
       - kustomize build monitoring > /dev/null

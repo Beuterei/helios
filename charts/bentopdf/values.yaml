@@ -1,0 +1,19 @@
+# The simple image has every tool and leaves out the marketing pages.
+image:
+  repository: ghcr.io/alam00000/bentopdf-simple
+  tag: v2.8.12
+
+# LAN only: a Blocky mapping, and no tunnel route.
+publicURL: https://pdf.luisbeu.de
+
+ingress:
+  className: traefik
+  tlsSecret: luisbeu-de-tls
+
+# The browser does the PDF work, so the pod only serves static files.
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 256Mi

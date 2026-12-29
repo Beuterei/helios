@@ -26,19 +26,19 @@ task sops:edit -- secrets/pocket-id.enc.yaml
 3. Reconcile and wait until the claims are Bound.
 4. On an empty database, open the Ingress host and create the admin passkey. The database is a CloudNativePG cluster. To bring it back, follow [cloudnative-pg](cloudnative-pg.md).
 5. Create the groups `admins`, `paperless`, `open_webui`, `norish`, `grafana`, and `jellyfin`, keeping the name the form fills in. Put the admin in all of them.
-6. Create a confidential client for each app. Choose **Set custom client ID** and use `paperless`, `open-webui`, and `norish`. Turn PKCE on. Each host is the app's gate `host` in `apps/oauth2-proxy-<app>.yaml`. Callback URLs:
+6. Create a confidential client for each app. Choose **Set custom client ID** and turn PKCE on. On each client, allow the group of that app and `admins`. A callback URL has to match exactly, including the trailing slash on the Paperless one.
 
-- Paperless: `https://<host>/accounts/oidc/pocket-id/login/callback/`
-- Open WebUI: `https://<host>/oauth/oidc/callback`
-- Norish: `https://<host>/api/auth/callback/oidc`
+| Client ID | Group | Callback URLs | Launch URL | `<host>` |
+| --- | --- | --- | --- | --- |
+| `paperless` | `paperless` | `https://<host>/accounts/oidc/pocket-id/login/callback/`<br>`https://<host>/oauth2/callback` | `https://<host>` | `host` in `apps/oauth2-proxy-paperless.yaml` |
+| `open-webui` | `open_webui` | `https://<host>/oauth/oidc/callback`<br>`https://<host>/oauth2/callback` | `https://<host>/oauth/oidc/login` | `host` in `apps/oauth2-proxy-open-webui.yaml` |
+| `norish` | `norish` | `https://<host>/api/auth/callback/oidc`<br>`https://<host>/oauth2/callback` | `https://<host>` | `host` in `apps/oauth2-proxy-norish.yaml` |
+| `grafana` | `grafana` | `https://<host>/login/generic_oauth` | `https://<host>` | `root_url` in `monitoring/grafana.yaml` |
+| `jellyfin` | `jellyfin` | `https://<host>/sso/OIDC/Callback/pocketid` | `https://<host>/sso/OIDC/Start/pocketid` | `publicURL` in `charts/jellyfin/values.yaml` |
 
-Add the session-gate callback `https://<host>/oauth2/callback` on the same client.
+The `/oauth2/callback` entries belong to the [session gate](oauth2-proxy.md), which signs in on the same client as the app behind it. Grafana and Jellyfin have no gate, so they need only their own callback. The Open WebUI and Jellyfin launch URLs start the sign-in directly, because the plain host stops at the sign-in page of the app.
 
-On the Paperless client, allow `paperless` and `admins`. On the Open WebUI client, allow `open_webui` and `admins`. On the Norish client, allow `norish` and `admins`.
-
-Grafana has no session gate and its own client. See [grafana](grafana.md). Jellyfin is set up the same way, in [jellyfin](jellyfin.md).
-
-7. Copy each client secret into that app's gate secret. Pocket ID shows the secret only once.
+7. Copy the Paperless, Open WebUI, and Norish client secrets into the gate secret of that app. Pocket ID shows a secret only once. The Grafana and Jellyfin secrets are covered in [grafana](grafana.md) and [jellyfin](jellyfin.md).
 
 ```sh
 task sops:edit -- secrets/paperless-gate.enc.yaml

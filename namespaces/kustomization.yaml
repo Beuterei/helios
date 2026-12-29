@@ -20,4 +20,5 @@ resources:
   - isponsorblocktv.yaml
   - home-assistant.yaml
   - jellyfin.yaml
+  - bentopdf.yaml
   - monitoring.yaml

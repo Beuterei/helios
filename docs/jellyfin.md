@@ -35,7 +35,7 @@ The button exists only on the web page, so TV and phone apps sign in with Quick 
 3. Reconcile and wait until both claims are Bound.
 4. Open the host and run the setup wizard: create the admin account and add the libraries from `/media`.
 5. Under **Dashboard → Playback → Transcoding**, set hardware acceleration to **NVIDIA NVENC**. Turn on hardware decoding for H264, HEVC, HEVC 10bit, VP9, and AV1, and turn on hardware encoding. The setting lives in the config claim, so it is set again after a lost claim.
-6. In Pocket ID, create the group `jellyfin` and a confidential client with the custom client ID `jellyfin` and PKCE on. The callback URL is `https://<host>/sso/OIDC/Callback/pocketid`, where the host is `publicURL` in `charts/jellyfin/values.yaml`. Allow `jellyfin` and `admins` on the client.
+6. In Pocket ID, create the group `jellyfin` and a confidential client with the custom client ID `jellyfin` and PKCE on. The callback URL is `https://<host>/sso/OIDC/Callback/pocketid`, where the host is `publicURL` in `charts/jellyfin/values.yaml`. Allow `jellyfin` and `admins` on the client. Set the client launch URL to `https://<host>/sso/OIDC/Start/pocketid`, because the plain host stops at the Jellyfin sign-in page.
 7. Copy the client secret into the Jellyfin secret and reconcile. Pocket ID shows it only once.
 
 ```sh
@@ -48,7 +48,7 @@ task sops:edit -- secrets/jellyfin-oidc.enc.yaml
 | Field | Value |
 | --- | --- |
 | Provider ID | `pocketid` |
-| Issuer URL | `publicURL` in `charts/pocket-id/values.yaml` |
+| Issuer URL | `https://auth.luisbeu.de` |
 | Client ID | `jellyfin` |
 | Client Secret | empty |
 | Client Secret File | `/run/secrets/jellyfin-oidc/client-secret` |
