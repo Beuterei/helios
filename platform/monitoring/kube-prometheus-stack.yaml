@@ -1,6 +1,6 @@
 # Prometheus, Alertmanager, node-exporter, and kube-state-metrics.
 # The Grafana Operator runs Grafana, so the bundled Grafana is off.
-# Alertmanager mounts the healthchecks SOPS secret, so this layer waits for secrets.
+# Alertmanager mounts the healthchecks and Telegram SOPS secrets, so this layer waits for secrets.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -75,9 +75,10 @@ spec:
 
     alertmanager:
       alertmanagerSpec:
-        # Mounted under /etc/alertmanager/secrets/healthchecks.
+        # Each is mounted under /etc/alertmanager/secrets by its name.
         secrets:
           - healthchecks
+          - telegram
         resources:
           requests:
             cpu: 10m
@@ -86,7 +87,7 @@ spec:
             memory: 128Mi
       # Each heartbeat alert fires while its check is healthy.
       # Alertmanager repeats it as a ping, so a missing ping means a failed check or a dead pipeline.
-      # Every other alert goes nowhere until a notification channel is chosen.
+      # Warnings and critical alerts go to Telegram, and the rest go nowhere.
       config:
         route:
           receiver: "null"
@@ -111,7 +112,17 @@ spec:
               group_wait: 0s
               group_interval: 1m
               repeat_interval: 5m
-        # A resolved notification would reach healthchecks.io as a success ping, so it is never sent.
+            # Sent at once, because the host powers off soon after mains fails.
+            - receiver: telegram
+              matchers:
+                - alertname = "UPSOnBattery"
+              group_wait: 0s
+              repeat_interval: 12h
+            - receiver: telegram
+              matchers:
+                - severity =~ "warning|critical"
+              repeat_interval: 12h
+        # A resolved notification would reach healthchecks.io as a success ping, so those receivers never send it.
         receivers:
           - name: "null"
           - name: healthchecks-watchdog
@@ -126,6 +137,19 @@ spec:
             webhook_configs:
               - url_file: /etc/alertmanager/secrets/healthchecks/postgres-ping-url
                 send_resolved: false
+          - name: telegram
+            telegram_configs:
+              - bot_token_file: /etc/alertmanager/secrets/telegram/bot-token
+                chat_id_file: /etc/alertmanager/secrets/telegram/chat-id
+                send_resolved: true
+                parse_mode: HTML
+                message: |-
+                  {{ range .Alerts -}}
+                  {{ if eq .Status "firing" }}🔴{{ else }}✅{{ end }} <b>{{ .Labels.alertname }}</b>
+                  {{ .Annotations.summary }}
+                  {{ with .Annotations.description }}{{ . }}
+                  {{ end }}
+                  {{ end }}
 
     prometheusOperator:
       resources:

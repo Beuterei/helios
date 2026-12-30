@@ -10,6 +10,8 @@ spec:
   config:
     server:
       root_url: https://grafana.luisbeu.de
+    dashboards:
+      default_home_dashboard_path: /etc/grafana/home/helios.json
     analytics:
       reporting_enabled: "false"
       check_for_updates: "false"
@@ -58,6 +60,14 @@ spec:
                   memory: 128Mi
                 limits:
                   memory: 512Mi
+              volumeMounts:
+                - name: home-dashboard
+                  mountPath: /etc/grafana/home
+                  readOnly: true
+          volumes:
+            - name: home-dashboard
+              configMap:
+                name: grafana-dashboards
   ingress:
     spec:
       ingressClassName: traefik

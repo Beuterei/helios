@@ -1,0 +1,70 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ups
+spec:
+  groups:
+    - name: ups
+      rules:
+        # No `for`, because the host powers off soon after mains fails.
+        - alert: UPSOnBattery
+          expr: network_ups_tools_ups_status{flag="OB"} == 1
+          labels:
+            severity: critical
+          annotations:
+            summary: Mains power is out. Helios runs on the UPS and shuts down unless power returns.
+        - alert: UPSReplaceBattery
+          expr: network_ups_tools_ups_status{flag="RB"} == 1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: The UPS reports that its battery needs replacing.
+        # Only at full charge, because the runtime is also low while the battery recharges.
+        - alert: UPSRuntimeLow
+          expr: network_ups_tools_battery_runtime < 1800 and network_ups_tools_battery_charge == 100
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: The full UPS battery lasts only {{ $value | humanizeDuration }}. It is worn, or the load is high.
+        # Also fires after an outage, when the battery cannot carry another one yet.
+        - alert: UPSBatteryLow
+          expr: network_ups_tools_battery_charge < 30
+          labels:
+            severity: critical
+          annotations:
+            summary: The UPS battery is at {{ $value }}%. Another power cut may not leave time for a clean shutdown.
+        # Longer than a normal recharge takes.
+        - alert: UPSNotRecharging
+          expr: max_over_time(network_ups_tools_battery_charge[1d]) < 100
+          for: 12h
+          labels:
+            severity: warning
+          annotations:
+            summary: The UPS battery has not reached full charge in over a day. It may be worn or faulty.
+        - alert: UPSLoadHigh
+          expr: network_ups_tools_ups_load > 80
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: The UPS load is {{ $value }}%. An overloaded UPS may cut power when mains fails.
+        # The limits are the range that the grid must keep.
+        # An outage is left out, because UPSOnBattery covers it.
+        - alert: UPSMainsVoltageAbnormal
+          expr: |
+            (network_ups_tools_input_voltage < 207 or network_ups_tools_input_voltage > 253)
+            unless ignoring (flag) network_ups_tools_ups_status{flag="OB"} == 1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Mains voltage is {{ $value }} V, outside the normal range.
+        - alert: UPSMetricsMissing
+          expr: absent(network_ups_tools_battery_charge)
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Prometheus gets no UPS data, so a power cut may not shut Helios down cleanly.

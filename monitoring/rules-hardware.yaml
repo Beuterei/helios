@@ -1,0 +1,161 @@
+# The chart's own rules cover memory, pods, and nearly full disks, so they are not repeated here.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: hardware
+spec:
+  groups:
+    - name: storage
+      rules:
+        - alert: ZFSPoolUnhealthy
+          expr: node_zfs_zpool_state{state="online"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: ZFS pool {{ $labels.zpool }} is not online. A disk may have failed. Run zpool status on the host.
+        - alert: ZFSPoolMissing
+          expr: absent(node_zfs_zpool_state{zpool="mnemosyne", state="online"})
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: ZFS pool mnemosyne is not imported, or node-exporter is down.
+        # ZFS slows down well before it is full, and the chart's rules fire later than that.
+        # The store is a second mount of the root filesystem.
+        - alert: DiskSpaceLow
+          expr: |
+            1 - node_filesystem_avail_bytes{fstype=~"ext4|zfs", mountpoint!="/nix/store"}
+            / node_filesystem_size_bytes{fstype=~"ext4|zfs", mountpoint!="/nix/store"} > 0.8
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: Filesystem {{ $labels.mountpoint }} is {{ $value | humanizePercentage }} full.
+        - alert: HDDHot
+          expr: label_replace(node_hwmon_temp_celsius{chip=~"target.*"}, "port", "$1", "chip", "target([0-9]+):.*") > 45
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: The HDD on port {{ $labels.port }} is at {{ $value }} °C.
+        - alert: HDDHot
+          expr: label_replace(node_hwmon_temp_celsius{chip=~"target.*"}, "port", "$1", "chip", "target([0-9]+):.*") > 50
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: The HDD on port {{ $labels.port }} is at {{ $value }} °C, close to its limit.
+        - alert: NVMeHot
+          expr: node_hwmon_temp_celsius > 75 and on (chip, sensor) node_hwmon_sensor_label{chip=~"nvme.*", label="Composite"}
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: The NVMe is at {{ $value }} °C and slows down if it gets hotter.
+    - name: smart
+      rules:
+        # The serial number names the disk to pull, because the device name can change at boot.
+        - alert: SMARTFailing
+          expr: (smartctl_device_smart_status == 0) + on (device) group_left (model_name, serial_number) smartctl_device
+          labels:
+            severity: critical
+          annotations:
+            summary: Disk {{ $labels.device }} ({{ $labels.model_name }}, serial {{ $labels.serial_number }}) reports that it is failing. Replace it.
+        # Reallocated, pending, and uncorrectable sectors.
+        - alert: DiskBadSectors
+          expr: |
+            (sum by (device) (smartctl_device_attribute{attribute_id=~"5|197|198", attribute_value_type="raw"}) > 0)
+            * on (device) group_left (model_name, serial_number) smartctl_device
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Disk {{ $labels.device }} (serial {{ $labels.serial_number }}) has {{ $value }} bad sectors. Watch whether the number grows.
+        - alert: DiskCableErrors
+          expr: |
+            (sum by (device) (increase(smartctl_device_attribute{attribute_id="199", attribute_value_type="raw"}[1d])) > 0)
+            * on (device) group_left (model_name, serial_number) smartctl_device
+          labels:
+            severity: warning
+          annotations:
+            summary: Disk {{ $labels.device }} (serial {{ $labels.serial_number }}) has new transfer errors. Check its SATA cable.
+        - alert: NVMeMediaErrors
+          expr: smartctl_device_media_errors > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: NVMe {{ $labels.device }} has {{ $value }} unrecovered data errors.
+        - alert: NVMeWorn
+          expr: smartctl_device_percentage_used > 90
+          labels:
+            severity: warning
+          annotations:
+            summary: NVMe {{ $labels.device }} has used {{ $value }}% of its rated write life. Plan a replacement.
+        - alert: SMARTDataMissing
+          expr: absent(smartctl_device_smart_status)
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: Prometheus gets no SMART data, so a failing disk gives no early warning.
+    - name: gpu
+      rules:
+        - alert: GPUHot
+          expr: nvidia_smi_temperature_gpu > 85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: The NVIDIA GPU is at {{ $value }} °C.
+        # A driver update without a reboot also causes this.
+        - alert: GPUUnavailable
+          expr: absent(nvidia_smi_temperature_gpu) or nvidia_smi_command_exit_code != 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: The NVIDIA driver does not answer, so Jellyfin and Ollama may fail. A reboot may be needed.
+    - name: cooling
+      rules:
+        # A fan header without a fan always reads zero, so only a fan that turned in the last day counts.
+        - alert: FanStopped
+          expr: node_hwmon_fan_rpm == 0 and on (chip, sensor) max_over_time(node_hwmon_fan_rpm[1d]) > 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: Fan {{ $labels.sensor }} has stopped.
+        # Short peaks under load are normal for this CPU.
+        - alert: CPUHot
+          expr: node_hwmon_temp_celsius > 90 and on (chip, sensor) node_hwmon_sensor_label{label="Tctl"}
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: The CPU has been hot for a while and is at {{ $value }} °C.
+        - alert: RAMHot
+          expr: node_hwmon_temp_celsius > 55 and on (chip) node_hwmon_chip_names{chip_name="spd5118"}
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Memory module {{ $labels.chip }} is at {{ $value }} °C, above its rated maximum.
+        - alert: BoardHot
+          expr: node_hwmon_temp_celsius > 60 and on (chip, sensor) node_hwmon_sensor_label{label="SYSTIN"}
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: The mainboard is at {{ $value }} °C. Check the case airflow.
+    - name: containers
+      rules:
+        # The kill reason stays set until the next exit, so only a recent restart counts.
+        - alert: ContainerOOMKilled
+          expr: |
+            sum by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total[10m])) > 0
+            and on (namespace, pod, container) kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1
+          labels:
+            severity: warning
+          annotations:
+            summary: Container {{ $labels.container }} in {{ $labels.namespace }}/{{ $labels.pod }} ran out of memory and restarted.

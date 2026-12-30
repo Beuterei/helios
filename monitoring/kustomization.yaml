@@ -7,6 +7,9 @@ resources:
   - datasources.yaml
   - dashboards.yaml
   - rules-backups.yaml
+  - rules-hardware.yaml
+  - rules-ups.yaml
+  - scrape-host.yaml
 # The GrafanaDashboard objects name these ConfigMaps, so the names carry no hash.
 configMapGenerator:
   - name: grafana-dashboards

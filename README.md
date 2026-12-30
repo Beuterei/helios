@@ -133,7 +133,7 @@ Each directory holds one kind of object, so new YAML goes in the directory that 
 | **Sources** | `HelmRepository` / `OCIRepository` | The HelmReleases that consume them |
 | **DNS** | Blocky HelmRelease | The CoreDNS override, chart source, Namespace |
 | **Platform** | Cluster operators, the Cloudflare Tunnel, node plugins, the CoreDNS override, Velero, CloudNativePG, and the monitoring stack | User-facing apps, Blocky, Certificates, Secrets |
-| **Monitoring** | Grafana, its datasources and dashboards, alert rules, and the `monitoring` NetworkPolicies | The operators and Prometheus that read them, Secrets |
+| **Monitoring** | Grafana, its datasources and dashboards, alert rules, the host scrape configs, and the `monitoring` NetworkPolicies | The operators and Prometheus that read them, Secrets |
 | **Apps** | Workload HelmReleases and NetworkPolicies for upstream charts | Chart sources, ClusterIssuers, cluster config |
 | **Secrets** | SOPS-encrypted `Secret` manifests (`*.enc.yaml`) | ClusterIssuers, Certificates, plaintext |
 | **Certs** | `ClusterIssuer` and `Certificate` | cert-manager itself, Ingress, apps that mount the TLS secret |
@@ -156,7 +156,7 @@ Flux layers (`clusters/helios/*.yaml`) wire these together without containing th
 | `platform/velero` | Velero schedules and the node agent (own Flux layer; waits for the S3 secret) |
 | `platform/cloudnative-pg` | CloudNativePG and the Barman Cloud plugin (own Flux layer; waits for cert-manager) |
 | `platform/monitoring` | Grafana Operator and kube-prometheus-stack (own Flux layer, so CRDs are Ready before the `monitoring` objects) |
-| `monitoring` | Grafana, datasources, dashboards, backup heartbeat rules, and NetworkPolicies |
+| `monitoring` | Grafana, datasources, dashboards, backup, hardware, and UPS rules, the host scrape configs, and NetworkPolicies |
 | `apps` | Workload HelmReleases and NetworkPolicies for upstream charts |
 | `certs` | Let's Encrypt `ClusterIssuer` and `Certificate` |
 | `secrets` | Matches `.sops.yaml`; commit only `*.enc.yaml` |
@@ -188,7 +188,7 @@ Flux layers (`clusters/helios/*.yaml`) wire these together without containing th
 10. **cloudflared** — waits for namespaces, sources, and secrets, then the remotely managed tunnel
 11. **backups** — waits for namespaces and secrets, then Velero
 12. **monitoring-stack** — waits for namespaces, sources, and secrets, then the Grafana Operator and kube-prometheus-stack
-13. **monitoring** — waits for monitoring-stack, certs, and secrets, then Grafana, dashboards, and the backup heartbeat rules
+13. **monitoring** — waits for monitoring-stack, certs, and secrets, then Grafana, dashboards, the host scrape configs, and the backup, hardware, and UPS rules
 
 Apps that mount the TLS secret wait for **certs**, and apps that read SOPS secrets wait for **secrets**. Backups and monitoring do not gate apps.
 

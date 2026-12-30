@@ -1,6 +1,6 @@
 # Each Heartbeat alert fires only while its backups are fresh and healthy, and Alertmanager pings healthchecks.io for it.
 # A stale or failed backup, a missing series, or a dead pipeline all stop the ping the same way.
-# The other alerts name what broke. Alertmanager drops them, and Grafana shows them.
+# The other alerts name what broke. Alertmanager sends them to Telegram, and Grafana shows them.
 # The freshness limits leave room for a daily run that takes hours longer than usual.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule

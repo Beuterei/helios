@@ -1,6 +1,6 @@
 # grafana
 
-Grafana, run by the Grafana Operator, with Prometheus and Alertmanager from [monitoring](monitoring.md) as datasources. The folder `Helios` holds the Helios dashboard and Node Exporter Full from grafana.com. Datasources and dashboards are objects in git, so Grafana keeps no claim and a restart loses only user preferences. The operator overwrites a dashboard changed in the UI, so a change goes into `monitoring/dashboards/helios.json`.
+Grafana, run by the Grafana Operator, with Prometheus and Alertmanager from [monitoring](monitoring.md) as datasources. The folder `Helios` holds the Helios dashboard and Node Exporter Full from grafana.com. Datasources and dashboards are objects in git, so Grafana keeps no claim and a restart loses only user preferences. The Helios dashboard is the home page for everyone, set in `monitoring/grafana.yaml`. The operator overwrites a dashboard changed in the UI, so a change goes into `monitoring/dashboards/helios.json`.
 
 ## Flux
 

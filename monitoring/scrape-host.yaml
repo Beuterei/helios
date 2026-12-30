@@ -1,0 +1,37 @@
+# These exporters run on the host next to the hardware they read, so no Service selects them.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: ups
+spec:
+  jobName: ups
+  # Short, because the host powers off soon after mains fails.
+  scrapeInterval: 15s
+  metricsPath: /ups_metrics
+  params:
+    ups:
+      - cyberpower
+  staticConfigs:
+    - targets:
+        - 192.168.1.151:9199
+---
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: smartctl
+spec:
+  jobName: smartctl
+  scrapeInterval: 60s
+  staticConfigs:
+    - targets:
+        - 192.168.1.151:9633
+---
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: nvidia-gpu
+spec:
+  jobName: nvidia-gpu
+  staticConfigs:
+    - targets:
+        - 192.168.1.151:9835
