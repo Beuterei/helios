@@ -1,9 +1,6 @@
 {{- $z := .Values.zigbee2mqtt }}
 {{- $resources := deepCopy $z.resources }}
 {{- $_ := set $resources.limits $z.device.resource 1 }}
-# One coordinator, so one pod.
-# The ConBee arrives through CDI, so the pod needs neither privileges nor a hostPath.
-# The onboarding server stays off, because git owns the configuration.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -12,6 +9,7 @@ metadata:
     {{- include "home-assistant.labels" . | nindent 4 }}
     app.kubernetes.io/component: zigbee2mqtt
 spec:
+  # One coordinator, so one pod.
   replicas: 1
   strategy:
     type: Recreate
@@ -68,6 +66,7 @@ spec:
           env:
             - name: TZ
               value: {{ .Values.timeZone | quote }}
+            # Git owns the configuration, so the onboarding server stays off.
             - name: Z2M_ONBOARD_NO_SERVER
               value: "1"
             # Zigbee2MQTT parses an array setting from JSON.

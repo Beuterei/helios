@@ -1,5 +1,3 @@
-# LAN only.
-# WebDAV keeps its own Ingress and password.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:

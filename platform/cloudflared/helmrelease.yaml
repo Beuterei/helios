@@ -1,7 +1,4 @@
-# https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/deployment-guides/kubernetes/
-# The token comes from a Secret.
-# Published hostnames are dashboard routes.
-# Each origin Service must also be listed in the egress allowlist.
+# Each dashboard route also needs its origin in the egress policy.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:

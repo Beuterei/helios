@@ -40,10 +40,8 @@ spec:
           port: 7844
         - protocol: TCP
           port: 443
-    # Pocket ID and the Norish gate.
-    # Paperless and Open WebUI stay on the LAN.
-    # The origin is the headless service, so DNS returns the pod.
-    # A ClusterIP would not match, and the ingress controller stays closed.
+    # The dashboard routes must use the headless services.
+    # A ClusterIP would not match these pod rules.
     - to:
         - namespaceSelector:
             matchLabels:

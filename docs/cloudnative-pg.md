@@ -1,19 +1,59 @@
 # cloudnative-pg
 
-Postgres for Paperless, Norish, and Pocket ID. Each app chart has one `Cluster` named `postgres` and one instance. The primary Service is `postgres-rw`. Velero skips the volume. Base backups and WAL go to the object store named in that chart.
+Runs one Postgres cluster named `postgres` for each of Paperless, Norish, Pocket ID, and Home Assistant, and backs them up to object storage.
 
-## Flux
+## Overview
 
-Flux applies `platform/cloudnative-pg` in namespace `cnpg-system`. The operator chart is `cloudnative-pg` and the backup chart is `plugin-barman-cloud`, both from the cloudnative-pg Helm repository. The plugin creates its certificates with cert-manager. App HelmReleases wait for this layer. The operator clock is `Europe/Berlin`, which is the clock for the backup cron in the app charts.
+|               |                                                                           |
+| ------------- | ------------------------------------------------------------------------- |
+| URL           | None. `postgres-rw` inside each app namespace                             |
+| Access        | Cluster                                                                   |
+| Sign-in       | None                                                                      |
+| Namespace     | `cnpg-system` for the operator, the app namespace for each database       |
+| Deployed by   | `platform/cloudnative-pg`, `templates/cluster.yaml` in each app chart     |
+| Depends on    | [cert-manager], Hetzner bucket `backup-lb`                                |
+| Data          | One `postgres-1` claim per app                                            |
+| Backup        | Base backups and WAL in `backup-lb/cnpg/<app>`. Velero skips these claims |
+| Upstream docs | [CloudNativePG], [Barman Cloud plugin]                                    |
 
 ## Secrets
 
-The SOPS secret in `cnpg-system` holds the object store access key, secret key, and region. Reflector copies it into `paperless`, `norish`, `pocket-id`, and `home-assistant`. Each database has its own SOPS secret, named in that app chart. CloudNativePG reads the keys `username` and `password` from it, and the app reads `password` from the same secret.
+- `secrets/cnpg-s3.enc.yaml`
+- `secrets/<app>-postgres.enc.yaml`
 
-## Check
+## Setup
 
-HelmReleases `cloudnative-pg` and `plugin-barman-cloud` are Ready. Cluster `postgres` in each app namespace is Healthy, and its daily `Backup` reaches Completed. The healthchecks.io postgres check stays up while every Cluster has a fresh base backup and archives WAL. See [monitoring](monitoring.md).
+1. **Before Flux creates the databases**, move the old backups in bucket `backup-lb` away from `cnpg/<app>/`, for example to `cnpg-old/<app>/`. A new database refuses to archive into a path that already holds WAL, so it would run without backups.
+2. Check: every cluster is healthy, and continuous archiving is `True`.
 
-## Restore
+   ```sh
+   kubectl get clusters.postgresql.cnpg.io -A
+   kubectl get clusters.postgresql.cnpg.io -A \
+     -o custom-columns='NS:.metadata.namespace,ARCHIVING:.status.conditions[?(@.type=="ContinuousArchiving")].status'
+   ```
 
-Velero does not have these databases. A rebuilt cluster from git is empty. To bring one database back, suspend that app HelmRelease, delete Cluster `postgres`, and apply a Cluster with the same name, storage, owner secret, and plugin, and with `bootstrap.recovery` pointed at the chart's ObjectStore (`serverName` `postgres`). That Cluster carries annotation `cnpg.io/skipEmptyWalArchiveCheck: enabled`, because the WAL archive for that server already holds the backup. The chart bootstraps with `initdb`, and that field cannot change on an existing cluster, so the HelmRelease stays suspended while the recovered cluster is in use.
+## Operations
+
+**Restore one database from its backup**
+
+1. Suspend the app: `flux suspend helmrelease -n <namespace> <app>`.
+2. Delete Cluster `postgres` in that namespace.
+3. Apply a Cluster with the same name, storage, owner secret, and plugin, but with [`bootstrap.recovery`](https://cloudnative-pg.io/docs/) instead of `initdb`. Read from ObjectStore `s3` with `serverName: postgres`, and set the annotation `cnpg.io/skipEmptyWalArchiveCheck: enabled`.
+4. Leave the HelmRelease suspended while the recovered cluster is in use. The chart renders `initdb`, which cannot change on an existing cluster.
+
+**Change a database password**
+
+Run `ALTER USER` in Postgres first, then edit the secret.
+
+[Reloader](reloader.md) restarts the app, but does not change the password in the database.
+
+## Gotchas
+
+- In `<app>-postgres`, `username` must equal `postgres.user` in the app chart, and the password must be URL-safe.
+- Reflector copies `cnpg-s3` into the app namespaces named in its annotations.
+- Backup times in the app charts use the operator's clock, which is `TZ` in the operator release.
+- Keep the server name `postgres`. The backup alerts in [monitoring](monitoring.md) read that name.
+
+[cert-manager]: cert-manager.md
+[CloudNativePG]: https://cloudnative-pg.io/docs/
+[Barman Cloud plugin]: https://github.com/cloudnative-pg/plugin-barman-cloud

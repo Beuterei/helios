@@ -1,40 +1,39 @@
 # cert-manager
 
-Issues the wildcard certificate with Let's Encrypt DNS-01 against Cloudflare, so no inbound port is needed. Reflector copies the TLS secret into each namespace that serves its own Ingress.
+Issues the `*.luisbeu.de` certificate.
 
-## Flux
+Reflector copies it into every namespace that serves an Ingress.
 
-Flux applies `platform/cert-manager/`, `sources/cert-manager.yaml`, `certs/`, and `platform/reflector.yaml`.
+## Overview
+
+|               |                                                             |
+| ------------- | ----------------------------------------------------------- |
+| URL           | None                                                        |
+| Access        | Cluster                                                     |
+| Sign-in       | None                                                        |
+| Namespace     | `cert-manager`, and `kube-system` for Reflector             |
+| Deployed by   | `platform/cert-manager`, `certs`, `platform/reflector.yaml` |
+| Depends on    | The `luisbeu.de` zone in Cloudflare                         |
+| Data          | None. The certificate is issued again                       |
+| Backup        | None needed                                                 |
+| Upstream docs | [cert-manager with Cloudflare], [Reflector]                 |
 
 ## Secrets
 
-The Cloudflare DNS-01 SOPS secret holds the API token, under the key `certs/clusterissuer.yaml` references.
+- `secrets/cloudflare-dns-01-token.enc.yaml`
 
-## Rebuild
+## Setup
 
-The token in git is reused when Secret `flux-system/sops-age` decrypts it. Create a new token only when that one is gone:
+1. Only if the token is gone: create a custom token in Cloudflare under My Profile → API Tokens, with Zone Read and DNS Edit on `luisbeu.de`, and put it in the secret.
+2. Check: the certificate is Ready.
 
-1. In the Cloudflare dashboard, go to My Profile → API Tokens → Create Token. Use a custom token, not the Global API Key.
+   ```sh
+   kubectl -n cert-manager get certificate
+   ```
 
-   Permissions:
+## Gotchas
 
-   - Zone → Zone → Read
-   - Zone → DNS → Edit
+- A new namespace with an Ingress has to be added to both reflector annotations in `certs/certificate.yaml`.
 
-   Zone Resources: Include → Specific zone → the zone in `certs/certificate.yaml`.
-
-2. Put the token in the secret, at the key `certs/clusterissuer.yaml` references.
-
-```sh
-task sops:edit -- secrets/cloudflare-dns-01-token.enc.yaml
-```
-
-3. Push and `task reconcile`.
-
-## Check
-
-HelmReleases `cert-manager` and `reflector` are Ready, and the Certificate is Ready.
-
-```sh
-kubectl -n cert-manager get certificate
-```
+[cert-manager with Cloudflare]: https://cert-manager.io/docs/configuration/acme/dns01/cloudflare/
+[Reflector]: https://github.com/emberstack/kubernetes-reflector

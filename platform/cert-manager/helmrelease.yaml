@@ -1,4 +1,3 @@
-# The Cloudflare DNS-01 SOPS secret holds the API token.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:

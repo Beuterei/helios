@@ -1,4 +1,3 @@
-# The Pocket ID SOPS secret holds the encryption key.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:

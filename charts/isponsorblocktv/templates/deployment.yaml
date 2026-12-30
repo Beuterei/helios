@@ -1,4 +1,3 @@
-# The ConfigMap holds the settings. The init container fills the screen id from the Secret.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -30,12 +29,6 @@ spec:
         - name: config
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: IfNotPresent
-          env:
-            - name: SCREEN_ID
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.secretName }}
-                  key: screen-id
           command: ["python3", "-c"]
           args:
             - |
@@ -46,6 +39,12 @@ spec:
               with open("/app/data/config.json", "w", encoding="utf-8") as dst:
                   json.dump(cfg, dst, indent=4)
                   dst.write("\n")
+          env:
+            - name: SCREEN_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secretName }}
+                  key: screen-id
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

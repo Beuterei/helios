@@ -1,7 +1,4 @@
 {{- $m := .Values.mosquitto }}
-# Mosquitto refuses a password file that others can read, so the init container writes it with owner-only permissions.
-# The init container copies the ACL for the same reason.
-# mosquitto_passwd writes a temporary file, so the init container gets a writable /tmp.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -36,6 +33,8 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       initContainers:
+        # Mosquitto refuses a password file or an ACL that others can read.
+        # mosquitto_passwd writes a temporary file, hence the writable /tmp.
         - name: auth
           image: "{{ $m.image.repository }}:{{ $m.image.tag }}"
           imagePullPolicy: IfNotPresent

@@ -1,6 +1,4 @@
-# The private key is Secret flux-system/sops-age, not this file.
-# The recipient is a post-quantum age key (ML-KEM-768 + X25519), and age cannot mix it with a classic recipient.
-# The rule matches every YAML file in the secrets directory, including a plaintext file before encrypt.
+# age cannot mix this post-quantum recipient with a classic one.
 creation_rules:
   - path_regex: (^|/)secrets/.+\.yaml$
     encrypted_regex: ^(data|stringData)$

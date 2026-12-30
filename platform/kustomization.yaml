@@ -1,7 +1,4 @@
-# cert-manager, cloudflared, and velero are sibling directories, each applied by its own Flux layer.
-# cert-manager waits so its CRDs are Ready before certs.
-# cloudflared waits for the tunnel token.
-# velero waits for the S3 secret.
+# The subdirectories are Flux layers of their own, so they are not listed here.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

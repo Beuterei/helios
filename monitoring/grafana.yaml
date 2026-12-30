@@ -1,4 +1,4 @@
-# Sign-in is Pocket ID only. The operator keeps basic auth for the admin it generates, because it calls the API with it.
+# The operator calls the API with its generated admin, so basic auth stays on.
 # Datasources and dashboards are objects in this layer, so Grafana keeps no claim.
 apiVersion: grafana.integreatly.org/v1beta1
 kind: Grafana
@@ -16,7 +16,7 @@ spec:
       reporting_enabled: "false"
       check_for_updates: "false"
       check_for_plugin_updates: "false"
-    # The root filesystem is read-only, so updating a bundled plugin fails after Grafana has unloaded it.
+    # The root filesystem is read-only, so a plugin update fails after the unload.
     # The Prometheus datasource would then be gone until a restart.
     plugins:
       preinstall_auto_update: "false"

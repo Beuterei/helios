@@ -1,6 +1,4 @@
-# Each Heartbeat alert fires only while its backups are fresh and healthy, and Alertmanager pings healthchecks.io for it.
-# A stale or failed backup, a missing series, or a dead pipeline all stop the ping the same way.
-# The other alerts name what broke. Alertmanager sends them to Telegram, and Grafana shows them.
+# A Heartbeat alert fires only while its backups are healthy, and that pings healthchecks.io.
 # The freshness limits leave room for a daily run that takes hours longer than usual.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
@@ -24,7 +22,7 @@ spec:
             )
         - record: cnpg:backup_last_completed_timestamp_seconds
           expr: max by (namespace) (kube_cnpg_objectstore_last_successful_backup_timestamp_seconds)
-        # One series per namespace whose Cluster has a fresh base backup, a successful last backup, and working WAL archiving.
+        # One series per namespace with healthy backups and working WAL archiving.
         - record: cnpg:backup_healthy
           expr: |
             group by (namespace) (time() - cnpg:backup_last_completed_timestamp_seconds < 30 * 3600)
@@ -40,7 +38,7 @@ spec:
             severity: none
           annotations:
             summary: Velero backups are fresh. Alertmanager pings healthchecks.io while this fires.
-        # Every Cluster the API lists must be healthy, so a new database is covered without a count to update.
+        # Covers every Cluster the API lists, so a new database needs no change here.
         - alert: HeartbeatPostgres
           expr: |
             count(group by (namespace) (kube_cnpg_cluster_condition)) > 0

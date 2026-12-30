@@ -1,5 +1,3 @@
-# The Home Assistant SOPS secret holds the coordinates, the webhook id, and the hpm token.
-# The Zigbee2MQTT and Mosquitto SOPS secrets hold the network key, the frontend token, and the broker passwords.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:

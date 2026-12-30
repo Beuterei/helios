@@ -1,5 +1,4 @@
 {{- $files := "files/home-assistant/" }}
-# The config checksum rolls the pod, so a pushed package or dashboard takes effect without a manual reload.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -21,6 +20,7 @@ spec:
         {{- include "home-assistant.labels" . | nindent 8 }}
         app.kubernetes.io/component: home-assistant
       annotations:
+        # Rolls the pod, so a pushed package or dashboard needs no manual reload.
         checksum/config: {{ include (print $.Template.BasePath "/configmap-home-assistant.yaml") . | sha256sum }}
     spec:
       automountServiceAccountToken: false
@@ -30,7 +30,7 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       initContainers:
-        # Writes the HTTP settings from git into storage, so an HTTP change made in the UI is overwritten.
+        # Overwrites HTTP settings changed in the UI with the ones from git.
         - name: storage
           image: "{{ .Values.homeAssistant.image.repository }}:{{ .Values.homeAssistant.image.tag }}"
           imagePullPolicy: IfNotPresent
@@ -47,9 +47,8 @@ spec:
             - name: seed
               mountPath: /seed
               readOnly: true
-        # hpm ci deletes the package folders before it downloads, so it installs into a staging folder.
-        # A failed install keeps the packages already on the claim, so a GitHub outage does not block the start.
-        # The binary is cached on the claim per version.
+        # hpm ci deletes the package folders before it downloads, hence the staging folder.
+        # A failed install keeps the old packages, so a GitHub outage does not block the start.
         - name: hpm
           image: "{{ .Values.homeAssistant.image.repository }}:{{ .Values.homeAssistant.image.tag }}"
           imagePullPolicy: IfNotPresent

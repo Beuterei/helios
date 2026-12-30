@@ -1,63 +1,83 @@
 # pocket-id
 
-Identity provider for Paperless, Open WebUI, Norish, Grafana, and Jellyfin. Sign-in is a passkey, and the username forms are off everywhere except Jellyfin. Accounts are in Postgres, which [velero](velero.md) leaves out. The claim holds uploads, which Velero copies.
+Identity provider: one passkey sign-in for Paperless, Open WebUI, Norish, Grafana, and Jellyfin.
 
-## Flux
+## Overview
 
-Flux applies `apps/pocket-id.yaml` in namespace `pocket-id`. TLS is the reflected certificate. The host is `publicURL` in `charts/pocket-id/values.yaml`, the chart sets `APP_URL` from it, and the same name is a Blocky mapping in `dns/blocky.yaml`. The tunnel origin is the headless service described in [cloudflared](cloudflared.md).
+|               |                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------- |
+| URL           | <https://auth.luisbeu.de>                                                                         |
+| Access        | LAN and internet                                                                                  |
+| Sign-in       | Passkey                                                                                           |
+| Namespace     | `pocket-id`                                                                                       |
+| Deployed by   | `apps/pocket-id.yaml`, `charts/pocket-id`                                                         |
+| Depends on    | [cloudnative-pg], [cloudflared], [cert-manager]                                                   |
+| Data          | Postgres (users, passkeys, clients), `pocket-id` (uploads)                                        |
+| Backup        | [CloudNativePG] for Postgres, Velero for the uploads. Restore: `task backup:restore -- pocket-id` |
+| Upstream docs | [Pocket ID]                                                                                       |
 
 ## Secrets
 
-The Pocket ID SOPS secret holds the encryption key. The database password is in the secret named by `postgres.secretName`. The encryption key has to be set before the database exists, and the password only fits this database. Each app keeps its own client secret in its gate Secret.
+- `secrets/pocket-id.enc.yaml`
+- `secrets/pocket-id-postgres.enc.yaml`
 
-## Sign-in
+## Security exceptions
 
-A user can open an app only as a member of a group allowed on that client. The token carries the group **name**, while the friendly name is only a label. **paperless**, **open_webui**, **norish**, **grafana**, and **jellyfin** are normal users of that app, and **admins** can open each app as its admin. Users are added under **Administration → Users** and groups under **Administration → User Groups**.
+| Skipped | Why                                         | Instead  |
+| ------- | ------------------------------------------- | -------- |
+| Gate    | It is the sign-in that the gate itself uses | Passkeys |
 
-## Rebuild
+## Setup
 
-1. The reflected TLS secret is in this namespace.
-2. Set the encryption key before the first start:
+1. Open the host **as soon as it is up** and create the admin passkey. The host is on the internet, and the first visitor can claim the admin account.
+2. Create the groups `admins`, `paperless`, `open_webui`, `norish`, `grafana`, and `jellyfin`. Add yourself to all of them.
+3. Create one client per app. For each one:
+   - Choose **Set custom client ID** and use the ID from the table.
+   - Keep it confidential and turn PKCE on.
+   - Allow the group from the table and `admins`.
 
-```sh
-task sops:edit -- secrets/pocket-id.enc.yaml
-```
+   | Client ID    | Group        | Launch URL                                         |
+   | ------------ | ------------ | -------------------------------------------------- |
+   | `paperless`  | `paperless`  | `https://paperless.luisbeu.de`                     |
+   | `open-webui` | `open_webui` | `https://chat.luisbeu.de/oauth/oidc/login`         |
+   | `norish`     | `norish`     | `https://recipe.luisbeu.de`                        |
+   | `grafana`    | `grafana`    | `https://grafana.luisbeu.de`                       |
+   | `jellyfin`   | `jellyfin`   | `https://media.luisbeu.de/sso/OIDC/Start/pocketid` |
 
-3. Reconcile and wait until the claims are Bound.
-4. On an empty database, open the Ingress host and create the admin passkey. The database is a CloudNativePG cluster. To bring it back, follow [cloudnative-pg](cloudnative-pg.md).
-5. Create the groups `admins`, `paperless`, `open_webui`, `norish`, `grafana`, and `jellyfin`, keeping the name the form fills in. Put the admin in all of them.
-6. Create a confidential client for each app. Choose **Set custom client ID** and turn PKCE on. On each client, allow the group of that app and `admins`. A callback URL has to match exactly, including the trailing slash on the Paperless one.
+   Clients behind the [gate](oauth2-proxy.md) need two callback URLs:
 
-| Client ID | Group | Callback URLs | Launch URL | `<host>` |
-| --- | --- | --- | --- | --- |
-| `paperless` | `paperless` | `https://<host>/accounts/oidc/pocket-id/login/callback/`<br>`https://<host>/oauth2/callback` | `https://<host>` | `host` in `apps/oauth2-proxy-paperless.yaml` |
-| `open-webui` | `open_webui` | `https://<host>/oauth/oidc/callback`<br>`https://<host>/oauth2/callback` | `https://<host>/oauth/oidc/login` | `host` in `apps/oauth2-proxy-open-webui.yaml` |
-| `norish` | `norish` | `https://<host>/api/auth/callback/oidc`<br>`https://<host>/oauth2/callback` | `https://<host>` | `host` in `apps/oauth2-proxy-norish.yaml` |
-| `grafana` | `grafana` | `https://<host>/login/generic_oauth` | `https://<host>` | `root_url` in `monitoring/grafana.yaml` |
-| `jellyfin` | `jellyfin` | `https://<host>/sso/OIDC/Callback/pocketid` | `https://<host>/sso/OIDC/Start/pocketid` | `publicURL` in `charts/jellyfin/values.yaml` |
+   | Client ID    | Callback URL                                                           |
+   | ------------ | ---------------------------------------------------------------------- |
+   | `paperless`  | `https://paperless.luisbeu.de/accounts/oidc/pocket-id/login/callback/` |
+   | `paperless`  | `https://paperless.luisbeu.de/oauth2/callback`                         |
+   | `open-webui` | `https://chat.luisbeu.de/oauth/oidc/callback`                          |
+   | `open-webui` | `https://chat.luisbeu.de/oauth2/callback`                              |
+   | `norish`     | `https://recipe.luisbeu.de/api/auth/callback/oidc`                     |
+   | `norish`     | `https://recipe.luisbeu.de/oauth2/callback`                            |
+   | `grafana`    | `https://grafana.luisbeu.de/login/generic_oauth`                       |
+   | `jellyfin`   | `https://media.luisbeu.de/sso/OIDC/Callback/pocketid`                  |
 
-The `/oauth2/callback` entries belong to the [session gate](oauth2-proxy.md), which signs in on the same client as the app behind it. Grafana and Jellyfin have no gate, so they need only their own callback. The Open WebUI and Jellyfin launch URLs start the sign-in directly, because the plain host stops at the sign-in page of the app.
+4. Copy each client secret into `client-secret`. Pocket ID shows it only once.
 
-7. Copy the Paperless, Open WebUI, and Norish client secrets into the gate secret of that app. Pocket ID shows a secret only once. The Grafana and Jellyfin secrets are covered in [grafana](grafana.md) and [jellyfin](jellyfin.md).
+   ```sh
+   task sops:edit -- secrets/paperless-gate.enc.yaml
+   task sops:edit -- secrets/open-webui-gate.enc.yaml
+   task sops:edit -- secrets/norish-gate.enc.yaml
+   task sops:edit -- secrets/grafana.enc.yaml
+   task sops:edit -- secrets/jellyfin-oidc.enc.yaml
+   ```
 
-```sh
-task sops:edit -- secrets/paperless-gate.enc.yaml
-task sops:edit -- secrets/open-webui-gate.enc.yaml
-task sops:edit -- secrets/norish-gate.enc.yaml
-```
+5. Commit, push, and run `task reconcile`. [Reloader](reloader.md) restarts the apps.
+6. Add the other users and their groups.
+7. Check: Paperless, Open WebUI, Norish, and Grafana sign you in. Jellyfin needs [its own setup](jellyfin.md#setup) first.
 
-8. Reconcile again so Paperless, Open WebUI, and Norish read those secrets.
+## Gotchas
 
-## Check
+- Callback URLs must match exactly, including the trailing slash on the Paperless one.
+- Apps check the group **name**, not the friendly name.
 
-HelmRelease `pocket-id` is Ready, and its Ingress host shows the login page. Paperless, Open WebUI, and Norish send sign-in there.
-
-## Restore
-
-Keep the Pocket ID SOPS secret. The restore rewrites the uploads on the claim. The database is CloudNativePG. See [cloudnative-pg](cloudnative-pg.md).
-
-```sh
-task backup:restore -- pocket-id
-```
-
-The claim must already be Bound. See [velero](velero.md).
+[cloudnative-pg]: cloudnative-pg.md
+[cloudflared]: cloudflared.md
+[cert-manager]: cert-manager.md
+[CloudNativePG]: cloudnative-pg.md
+[Pocket ID]: https://pocket-id.org/docs

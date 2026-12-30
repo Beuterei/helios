@@ -1,32 +1,32 @@
 # isponsorblocktv
 
-Skips SponsorBlock segments on YouTube TV clients on the LAN. There is no web UI. The ConfigMap holds `config.json`, and an init container copies it into `/app/data` with the screen id from the Secret.
+Skips sponsor segments in the YouTube app on the TV.
 
-## Flux
+## Overview
 
-Flux applies `apps/isponsorblocktv.yaml` in namespace `isponsorblocktv`, from `charts/isponsorblocktv`.
+|               |                                                       |
+| ------------- | ----------------------------------------------------- |
+| URL           | None                                                  |
+| Access        | Outbound to the TV and the internet                   |
+| Sign-in       | None                                                  |
+| Namespace     | `isponsorblocktv`                                     |
+| Deployed by   | `apps/isponsorblocktv.yaml`, `charts/isponsorblocktv` |
+| Depends on    | The TV on the LAN                                     |
+| Data          | None                                                  |
+| Backup        | None needed                                           |
+| Upstream docs | [iSponsorBlockTV]                                     |
 
 ## Secrets
 
-The SOPS secret holds the YouTube TV `screen-id`. Pair the TV once with the upstream setup tool, then put that id in the secret:
+- `secrets/isponsorblocktv.enc.yaml`
 
-```sh
-task sops:edit -- secrets/isponsorblocktv.enc.yaml
-```
+## Setup
 
-## Rebuild
+1. Only for a new TV or a lost ID: run the [upstream setup tool](https://github.com/dmunozv04/iSponsorBlockTV/wiki/Installation) to pair the TV, then copy `screen_id` from the `config.json` it writes into the secret.
+2. Check: the log shows the TV connected.
 
-1. Fill the secret before the first reconcile.
-2. Reconcile.
+   ```sh
+   kubectl -n isponsorblocktv logs deploy/isponsorblocktv -c isponsorblocktv --tail=50
+   ```
 
-## Check
-
-HelmRelease `isponsorblocktv` is Ready, and the pod log shows the TV connected.
-
-```sh
-kubectl -n isponsorblocktv logs deploy/isponsorblocktv -c isponsorblocktv --tail=50
-```
-
-## Restore
-
-No claim. Keep the screen id secret.
+[iSponsorBlockTV]: https://github.com/dmunozv04/iSponsorBlockTV/wiki

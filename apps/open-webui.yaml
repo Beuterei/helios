@@ -1,4 +1,3 @@
-# The session gate publishes the host.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -27,7 +26,6 @@ spec:
       repository: ghcr.io/open-webui/open-webui
       tag: "0.12.4"
 
-    # Inference is the in-cluster Ollama, not a bundled copy.
     ollama:
       enabled: false
     ollamaUrls:
@@ -44,7 +42,7 @@ spec:
       redis:
         enabled: false
 
-    # The session gate owns this host.
+    # oauth2-proxy serves the host.
     ingress:
       enabled: false
 
@@ -65,15 +63,13 @@ spec:
     extraEnvVars:
       - name: CORS_ALLOW_ORIGIN
         value: https://chat.luisbeu.de
-      # RAG uses in-cluster Ollama, not the default MiniLM in the UI pod.
+      # The default embedding model runs inside the UI pod.
       - name: RAG_EMBEDDING_ENGINE
         value: ollama
       - name: RAG_EMBEDDING_MODEL
         value: bge-m3
       - name: RAG_OLLAMA_BASE_URL
         value: http://ollama.ai.svc.cluster.local:11434
-      # Sign-in is Pocket ID.
-      # The Open WebUI gate SOPS secret holds the client secret.
       - name: WEBUI_URL
         value: https://chat.luisbeu.de
       - name: OAUTH_CLIENT_ID
@@ -91,7 +87,7 @@ spec:
         value: https://chat.luisbeu.de/oauth/oidc/callback
       - name: OAUTH_SCOPES
         value: openid email profile groups
-      # Pocket ID requires PKCE on this client. Open WebUI sends it only when set.
+      # Pocket ID requires PKCE, and Open WebUI sends it only when this is set.
       - name: OAUTH_CODE_CHALLENGE_METHOD
         value: S256
       - name: ENABLE_OAUTH_SIGNUP

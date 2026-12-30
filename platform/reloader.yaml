@@ -1,7 +1,5 @@
-# One watcher for every namespace.
-# A changed Secret restarts the pods that read it, so the process starts with the new values.
-# ConfigMaps stay with Helm.
-# The restart does not apply a database password, so run ALTER USER before changing the Secret.
+# A restart does not apply a new database password.
+# Run ALTER USER before changing that Secret.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:

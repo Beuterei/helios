@@ -15,4 +15,3 @@ resources:
   - backups.yaml
   - monitoring-stack.yaml
   - monitoring.yaml
-  # TODO: add a notifications layer (Provider and Alert) once the channel is chosen.

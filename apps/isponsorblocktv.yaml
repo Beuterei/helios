@@ -1,4 +1,3 @@
-# The SOPS secret holds the YouTube TV screen id.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:

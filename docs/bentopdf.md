@@ -1,17 +1,29 @@
 # bentopdf
 
-PDF toolkit for the LAN: merge and reorder pages, fill forms, and sign. The browser does the work, so files are not uploaded to the cluster and the service has no accounts, claim, or database. Some tools, such as merge, load extra code from a public CDN, so the browser needs internet access for them.
+PDF toolkit for the LAN.
 
-## Flux
+## Overview
 
-Flux applies `apps/bentopdf.yaml` in namespace `bentopdf`, from `charts/bentopdf`. TLS is the reflected certificate. The host is a Blocky mapping in `dns/blocky.yaml` and has no tunnel route, because anyone who reaches it can use it.
+|               |                                         |
+| ------------- | --------------------------------------- |
+| URL           | <https://pdf.luisbeu.de>                |
+| Access        | LAN                                     |
+| Sign-in       | None                                    |
+| Namespace     | `bentopdf`                              |
+| Deployed by   | `apps/bentopdf.yaml`, `charts/bentopdf` |
+| Depends on    | [cert-manager], [blocky]                |
+| Data          | None. Files stay in the browser         |
+| Backup        | None needed                             |
+| Upstream docs | [BentoPDF]                              |
 
-## Rebuild
+## Setup
 
-Reconcile. Nothing is stored outside git.
+None. Flux does everything.
 
-## Check
+## Gotchas
 
-HelmRelease `bentopdf` is Ready, and the host shows the tool list on the LAN.
+- Some tools load code from a public CDN, so the browser needs internet access.
 
-**Sign PDF** places a drawn, typed, or uploaded signature. **Digital Signature** signs with a certificate file, so that the reader can detect later changes.
+[cert-manager]: cert-manager.md
+[blocky]: blocky.md
+[BentoPDF]: https://github.com/alam00000/bentopdf

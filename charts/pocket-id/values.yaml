@@ -1,13 +1,12 @@
-# The Pocket ID SOPS secret holds the encryption key.
-# The encryption key has to be set before the database exists.
+# Set the encryption key before the database exists.
 secretName: pocket-id
 
 image:
   repository: ghcr.io/pocket-id/pocket-id
   tag: "v2.19.2"
 
-publicURL: https://auth.luisbeu.de
 timeZone: Europe/Berlin
+publicURL: https://auth.luisbeu.de
 priorityClassName: edge
 # Traefik and cloudflared run in the pod CIDR.
 # A direct caller outside it cannot set the client IP.

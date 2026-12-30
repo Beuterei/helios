@@ -1,13 +1,11 @@
-# The OpenID Connect plugin reads the Pocket ID client secret from this Secret.
 secretName: jellyfin-oidc
 
 image:
   repository: docker.io/jellyfin/jellyfin
   tag: "12.4"
 
-# LAN only: a Blocky mapping, and no tunnel route.
-publicURL: https://media.luisbeu.de
 timeZone: Europe/Berlin
+publicURL: https://media.luisbeu.de
 
 ingress:
   className: traefik
@@ -28,9 +26,8 @@ media:
 cache:
   sizeLimit: 50Gi
 
-# NVENC/NVDEC transcode on the GPU, so the CPU request stays small.
-# generic-cdi-plugin advertises nvidia.com/gpu-all with two slots.
-# Ollama holds one and Jellyfin the other. Both get the whole card.
+# generic-cdi-plugin advertises two slots of the same card.
+# Ollama holds one and Jellyfin the other.
 resources:
   requests:
     cpu: 500m

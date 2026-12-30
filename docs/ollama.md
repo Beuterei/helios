@@ -1,20 +1,34 @@
 # ollama
 
-GPU inference for Open WebUI, Paperless, and Norish. The chart pulls the models, and they are not backed up. Install does not wait on the pull, so the HelmRelease can be Ready while a download is still running. Open WebUI is in the same namespace, and Paperless and Norish are the only other callers.
+Runs the language models for Open WebUI, Paperless, and Norish on the GPU.
 
-## Flux
+## Overview
 
-Flux applies `apps/ollama.yaml` in namespace `ai`. The device comes from [generic-cdi-plugin](generic-cdi-plugin.md), and [velero](velero.md) leaves this claim out.
+|               |                                                  |
+| ------------- | ------------------------------------------------ |
+| URL           | None. `ollama.ai.svc.cluster.local:11434`        |
+| Access        | Namespaces `ai`, `paperless`, and `norish`       |
+| Sign-in       | None                                             |
+| Namespace     | `ai`                                             |
+| Deployed by   | `apps/ollama.yaml`, `apps/ai-networkpolicy.yaml` |
+| Depends on    | [generic-cdi-plugin] for the GPU                 |
+| Data          | `ollama` (models)                                |
+| Backup        | None. The models are pulled again                |
+| Upstream docs | [Ollama], [Helm chart]                           |
 
-## Rebuild
+## Setup
 
-1. The CDI plugin is Ready and the node advertises the GPU device.
-2. Reconcile and wait for the pulls.
+1. Wait for the model downloads. The HelmRelease is Ready before they finish.
+2. Check: every model in `apps/ollama.yaml` is listed.
 
-## Check
+   ```sh
+   kubectl -n ai exec deploy/ollama -- ollama list
+   ```
 
-```sh
-kubectl -n ai exec deploy/ollama -- ollama list
-```
+## Gotchas
 
-The models listed in `apps/ollama.yaml` are present once the pulls finish.
+- Before you remove a model, check who uses it: `charts/paperless/values.yaml`, `charts/norish/values.yaml`, and `apps/open-webui.yaml`.
+
+[generic-cdi-plugin]: generic-cdi-plugin.md
+[Ollama]: https://docs.ollama.com/
+[Helm chart]: https://github.com/otwld/ollama-helm

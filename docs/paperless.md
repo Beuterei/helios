@@ -1,47 +1,50 @@
 # paperless
 
-Document archive: Paperless-ngx, Postgres, Valkey, Gotenberg, Tika, and a WebDAV inbox that writes into the consume claim. AI uses the models [ollama](ollama.md) pulls.
+Document archive, with a WebDAV inbox that scanners and phones upload to.
 
-## Flux
+## Overview
 
-Flux applies `apps/paperless.yaml` in namespace `paperless`, from `charts/paperless`. TLS is the reflected certificate. The archive host is `publicURL` in `charts/paperless/values.yaml`, and the [session gate](oauth2-proxy.md) serves it on the LAN only. The WebDAV host is `webdav.host` in the same file and is also a Blocky mapping in `dns/blocky.yaml`. WebDAV is not behind the gate, and neither host is a tunnel route.
+|               |                                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------------ |
+| URL           | <https://paperless.luisbeu.de>, <https://webdav-paperless.luisbeu.de>                                              |
+| Access        | LAN                                                                                                                |
+| Sign-in       | Pocket ID through the [gate]: `paperless`, or `admins` as admin. WebDAV has its own password                       |
+| Namespace     | `paperless`                                                                                                        |
+| Deployed by   | `apps/paperless.yaml`, `charts/paperless`, `apps/oauth2-proxy-paperless.yaml`                                      |
+| Depends on    | [pocket-id], [oauth2-proxy], [cloudnative-pg], [ollama], [cert-manager]                                            |
+| Data          | `paperless-media` (documents), `paperless-data`, `paperless-consume` (inbox), Postgres, `paperless-broker` (queue) |
+| Backup        | Velero for media, data, and consume, [CloudNativePG] for Postgres. Restore: `task backup:restore -- paperless`     |
+| Upstream docs | [Paperless-ngx]                                                                                                    |
 
 ## Secrets
 
-The Paperless SOPS secret holds the app secret. The database password is in the secret named by `postgres.secretName`. Keep both when restoring, because new values only fit an empty database. The Paperless gate SOPS secret holds the Pocket ID client secret and the gate cookie secret for this namespace only. The client secret has to be URL-safe, since a quote or a backslash breaks the provider JSON once Kubernetes substitutes it. The WebDAV SOPS secret holds the WebDAV username and password.
+- `secrets/paperless.enc.yaml`
+- `secrets/paperless-webdav.enc.yaml`
+- `secrets/paperless-gate.enc.yaml`
+- `secrets/paperless-postgres.enc.yaml`
 
-## Sign-in
+## Security exceptions
 
-Sign-in is [Pocket ID](pocket-id.md), and the username form is off.
+| Skipped         | Why                                                                | Instead                                         |
+| --------------- | ------------------------------------------------------------------ | ----------------------------------------------- |
+| Gate for WebDAV | Scanners and phones send a password and cannot follow its redirect | WebDAV password. The share holds only the inbox |
 
-## Rebuild
+## Setup
 
-1. The reflected TLS secret is in this namespace.
-2. Keep the existing app secret, or fill an empty install:
+1. Create the client `paperless` in [Pocket ID](pocket-id.md#setup) and store its secret.
+2. Sign in with a user in `admins` first.
+3. Check: a PDF uploaded over WebDAV shows up in the archive.
 
-```sh
-task sops:edit -- secrets/paperless.enc.yaml
-```
+## Gotchas
 
-3. Reconcile and wait until the claims are Bound.
-4. Restore the data, media, and consume claims before signing in. The database is a CloudNativePG cluster, and Velero leaves that volume out. On an empty database, sign in first with a Pocket ID user in the `admins` group, because that account becomes the admin. Later users are normal users. To bring the database back, follow [cloudnative-pg](cloudnative-pg.md).
-5. Wait until Ollama has pulled the models this chart names before using AI.
-6. Set the WebDAV username and password:
+- The documents and the database belong together. Restore both or neither.
+- AI features work only after [Ollama](ollama.md) has pulled its models.
 
-```sh
-task sops:edit -- secrets/paperless-webdav.enc.yaml
-```
-
-## Check
-
-HelmRelease `paperless` is Ready, and its Ingress host answers. The WebDAV pod is Ready, and its Ingress host asks for the password.
-
-## Restore
-
-Restore the data, media, and consume claims. The database is CloudNativePG, and the broker is left out because the queue is rebuilt. See [cloudnative-pg](cloudnative-pg.md).
-
-```sh
-task backup:restore -- paperless
-```
-
-The claims must already be Bound. See [velero](velero.md).
+[gate]: oauth2-proxy.md
+[pocket-id]: pocket-id.md
+[oauth2-proxy]: oauth2-proxy.md
+[cloudnative-pg]: cloudnative-pg.md
+[ollama]: ollama.md
+[cert-manager]: cert-manager.md
+[CloudNativePG]: cloudnative-pg.md
+[Paperless-ngx]: https://docs.paperless-ngx.com/

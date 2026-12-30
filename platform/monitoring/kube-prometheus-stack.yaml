@@ -1,6 +1,3 @@
-# Prometheus, Alertmanager, node-exporter, and kube-state-metrics.
-# The Grafana Operator runs Grafana, so the bundled Grafana is off.
-# Alertmanager mounts the healthchecks and Telegram SOPS secrets, so this layer waits for secrets.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -24,6 +21,7 @@ spec:
     remediation:
       retries: 3
   values:
+    # The Grafana Operator runs Grafana.
     grafana:
       enabled: false
 
@@ -46,7 +44,7 @@ spec:
 
     prometheus:
       prometheusSpec:
-        # Monitors and rules are picked up from every namespace, not only those labeled for this release.
+        # Pick up monitors and rules from every namespace, not only this release.
         serviceMonitorSelectorNilUsesHelmValues: false
         podMonitorSelectorNilUsesHelmValues: false
         ruleSelectorNilUsesHelmValues: false
@@ -85,9 +83,7 @@ spec:
             memory: 32Mi
           limits:
             memory: 128Mi
-      # Each heartbeat alert fires while its check is healthy.
-      # Alertmanager repeats it as a ping, so a missing ping means a failed check or a dead pipeline.
-      # Warnings and critical alerts go to Telegram, and the rest go nowhere.
+      # A Heartbeat alert fires while its check is healthy, and each repeat is a ping.
       config:
         route:
           receiver: "null"
@@ -122,7 +118,7 @@ spec:
               matchers:
                 - severity =~ "warning|critical"
               repeat_interval: 12h
-        # A resolved notification would reach healthchecks.io as a success ping, so those receivers never send it.
+        # healthchecks.io would count a resolved notification as a success ping.
         receivers:
           - name: "null"
           - name: healthchecks-watchdog

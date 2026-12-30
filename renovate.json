@@ -1,12 +1,8 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:recommended"
-  ],
+  "extends": ["config:recommended"],
   "timezone": "Europe/Berlin",
-  "ignorePaths": [
-    "secrets/**"
-  ],
+  "ignorePaths": ["secrets/**"],
   "flux": {
     "managerFilePatterns": [
       "/(^|/)(apps|dns|platform|sources)/.*\\.ya?ml$/",
@@ -23,6 +19,7 @@
         "apps/home-assistant.yaml",
         "apps/jellyfin.yaml",
         "apps/bentopdf.yaml",
+        "apps/isponsorblocktv.yaml",
         "apps/oauth2-proxy-norish.yaml",
         "apps/oauth2-proxy-paperless.yaml",
         "apps/oauth2-proxy-open-webui.yaml",
@@ -35,7 +32,6 @@
     {
       "description": "Flux component manifest. Review the generated diff.",
       "matchFileNames": ["clusters/helios/flux-system/gotk-components.yaml"],
-      "automerge": false,
       "addLabels": ["flux"]
     },
     {
@@ -58,18 +54,15 @@
     {
       "description": "Majors stay open for review.",
       "matchUpdateTypes": ["major"],
-      "automerge": false,
       "addLabels": ["major"]
     },
     {
-      "description": "Postgres majors need a dump and restore. Never automerge.",
+      "description": "CloudNativePG upgrades a Postgres major in place, with downtime.",
       "matchDatasources": ["docker"],
-      "matchPackageNames": ["/^postgres$/", "/^library\\/postgres$/"],
+      "matchPackageNames": ["ghcr.io/cloudnative-pg/postgresql"],
       "matchUpdateTypes": ["major"],
-      "automerge": false,
-      "addLabels": ["major"],
       "prBodyNotes": [
-        "A Postgres major will not open the previous data files. Dump the database and restore it into an empty data directory. Do not copy the files."
+        "CloudNativePG runs pg_upgrade in place, and the database is down meanwhile. The new image must use the same Debian release. Take a base backup before and after, because the old backups cannot restore across majors. See https://cloudnative-pg.io/documentation/current/postgres_upgrades/"
       ]
     }
   ]

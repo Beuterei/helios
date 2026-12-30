@@ -1,38 +1,72 @@
 # velero
 
-Copies mounted claim files to object storage. Cron schedules in the HelmRelease run a daily backup and a monthly backup. Kopia stores the file data. Postgres volumes are left out; [cloudnative-pg](cloudnative-pg.md) stores those databases. The paperless broker, the norish cache, and the Ollama claim are left out because those files can be rebuilt or pulled. The `jellyfin` namespace is excluded whole: the media is too large for the bucket, and its config goes with it. The `monitoring` namespace is excluded too, because metrics history is not worth the bucket and Grafana keeps no claim. A claim is copied only while a pod has it mounted. The copy reads the live files, so a file can be mid-write. Open WebUI keeps its accounts in SQLite on the claim. Pocket ID accounts are in Postgres, and that claim is left out.
+Backs up the files in the app claims to object storage, daily and monthly.
 
-## Flux
+## Overview
 
-Flux applies `platform/velero/helmrelease.yaml` from the vmware-tanzu chart. It waits for namespaces and secrets and does not gate apps.
+|               |                                       |
+| ------------- | ------------------------------------- |
+| URL           | None                                  |
+| Access        | Cluster                               |
+| Sign-in       | None                                  |
+| Namespace     | `velero`                              |
+| Deployed by   | `platform/velero`                     |
+| Depends on    | Hetzner bucket `backup-lb`            |
+| Data          | `/var/lib/velero` on the host (cache) |
+| Backup        | Is the backup: `backup-lb/velero`     |
+| Upstream docs | [Velero]                              |
 
-A namespace is included unless the schedule excludes it. A claim in an included namespace is copied unless it carries the skip label.
+| Not in the backup                                               | Why                                    |
+| --------------------------------------------------------------- | -------------------------------------- |
+| Postgres claims                                                 | [cloudnative-pg] backs them up         |
+| `ollama`, `paperless-broker`, `norish-valkey`, `mosquitto-data` | Rebuilt or downloaded again            |
+| Namespace `jellyfin`                                            | The media is too large for the bucket  |
+| Namespace `monitoring`                                          | Metrics history is not worth the space |
+| Secrets                                                         | In git, encrypted                      |
 
 ## Secrets
 
-The Velero SOPS secret holds the object storage key. The bucket and the prefix are in the HelmRelease. Backup objects sit under that prefix. The bucket root holds the restic repository.
+- `secrets/velero-s3.enc.yaml`
 
-## Rebuild
+## Security exceptions
 
-1. Fill the secret before the first reconcile, because the backup storage location stays unavailable until the key works.
+| Skipped                 | Why                                              | Instead                                  |
+| ----------------------- | ------------------------------------------------ | ---------------------------------------- |
+| Unprivileged node agent | It reads the volumes of other pods from the host | Nothing is published outside the cluster |
+
+## Setup
+
+1. Only if the bucket is gone: create `backup-lb` in Hetzner Object Storage, in the location that `s3Url` in the HelmRelease names. Key `cloud` in the secret is an [AWS credentials file](https://github.com/vmware-tanzu/velero-plugin-for-aws#set-permissions-for-velero).
+2. Check: the storage location is Available, and the first daily backup is Completed.
+
+   ```sh
+   kubectl -n velero get backupstoragelocations,backups.velero.io
+   ```
+
+## Operations
+
+**Restore a namespace:** `ai`, `paperless`, `norish`, `pocket-id`, or `home-assistant`.
+
+The claims must already be Bound.
+
+This stops the apps, overwrites the files, and starts the apps again.
 
 ```sh
-task sops:edit -- secrets/velero.enc.yaml
+task backup:restore -- <namespace>                 # latest daily backup
+task backup:restore -- <namespace> <backup name>   # a specific one
 ```
 
-2. Reconcile, and wait until HelmRelease `velero` is Ready and the target claims are Bound.
-3. Restore each namespace that should come back. See [open-webui](open-webui.md), [paperless](paperless.md), [norish](norish.md), [pocket-id](pocket-id.md), and [home-assistant](home-assistant.md).
+If it fails, the HelmReleases stay suspended.
 
-## Check
+Fix the cause and run it again.
 
-HelmRelease `velero` is Ready, BackupStorageLocation `default` is Available, and the latest Backup from Schedule `velero-daily` is Completed. The healthchecks.io volumes check stays up while the daily and monthly backups are fresh. See [monitoring](monitoring.md).
+Databases are [restored separately](cloudnative-pg.md#operations).
 
-## Restore
+## Gotchas
 
-The claims must already be Bound. The task suspends the namespace's HelmReleases and deletes their workloads so nothing holds the claims. It restores the pods from the backup, and the node agent writes the backed-up files into the claims those pods mount. Claims with the skip label are not in the backup, so their files stay. The task then deletes the restored pods and resumes the HelmReleases, which start the apps. A failed restore leaves the HelmReleases suspended.
+- A claim is copied only while a pod mounts it.
+- Files are copied live, so a file that is being written can be inconsistent. Open WebUI keeps its accounts in SQLite, so this applies to them.
+- New claims are included by default. Label one `helios.luisbeu.de/backup: skip` to leave it out.
 
-A backup name may be passed. The default is the latest completed backup from Schedule `velero-daily`.
-
-```sh
-task backup:restore -- <namespace>
-```
+[Velero]: https://velero.io/docs/
+[cloudnative-pg]: cloudnative-pg.md

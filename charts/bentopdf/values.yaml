@@ -3,7 +3,6 @@ image:
   repository: ghcr.io/alam00000/bentopdf-simple
   tag: v2.8.12
 
-# LAN only: a Blocky mapping, and no tunnel route.
 publicURL: https://pdf.luisbeu.de
 
 ingress:

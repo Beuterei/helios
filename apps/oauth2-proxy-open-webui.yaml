@@ -1,5 +1,3 @@
-# LAN only.
-# The upstream chart Ingress is off.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:

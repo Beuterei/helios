@@ -1,17 +1,29 @@
 # reloader
 
-Rolls a pod when a Secret that pod reads changes, so the process starts with the new values. One watcher covers every namespace, so no app installs its own. ConfigMap changes do not roll pods.
+Restarts pods when a Secret they read changes.
 
-A database password is not applied by that restart, which only makes the process read the new value. Run `ALTER USER` with the new password first, then change the Secret.
+## Overview
 
-## Flux
+|               |                          |
+| ------------- | ------------------------ |
+| URL           | None                     |
+| Access        | Cluster                  |
+| Sign-in       | None                     |
+| Namespace     | `kube-system`            |
+| Deployed by   | `platform/reloader.yaml` |
+| Depends on    | None                     |
+| Data          | None                     |
+| Backup        | None needed              |
+| Upstream docs | [Reloader]               |
 
-Flux applies `platform/reloader.yaml` in `kube-system`. A workload opts out with `reloader.stakater.com/auto: "false"`.
+## Setup
 
-## Rebuild
+None. Flux does everything.
 
-1. Reconcile.
+## Gotchas
 
-## Check
+- It watches every namespace. Opt a workload out with the annotation `reloader.stakater.com/auto: "false"`.
+- ConfigMap changes do not restart pods.
+- A database password needs `ALTER USER` first. See [cloudnative-pg](cloudnative-pg.md#operations).
 
-HelmRelease `reloader` is Ready. After a Secret edit, the pods that read it restart.
+[Reloader]: https://github.com/stakater/Reloader

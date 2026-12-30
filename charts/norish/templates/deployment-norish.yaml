@@ -1,7 +1,3 @@
-# One writer.
-# Uploads are on the claim.
-# The image entrypoint starts as root, gives that directory to the app user, and drops to that user.
-# Norish builds DATABASE_URL from DATABASE_HOST, DATABASE_USER, DATABASE, and DATABASE_PASSWORD.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -25,6 +21,7 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
+      # The entrypoint starts as root, fixes the upload directory, and drops to the app user.
       securityContext:
         seccompProfile:
           type: RuntimeDefault
@@ -50,6 +47,7 @@ spec:
                   name: {{ .Values.secretName }}
                   key: master-key-previous
                   optional: true
+            # Norish builds DATABASE_URL from these four.
             - name: DATABASE_HOST
               value: postgres-rw
             - name: DATABASE_USER

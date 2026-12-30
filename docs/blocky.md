@@ -1,31 +1,38 @@
 # blocky
 
-LAN and cluster DNS. Cluster pods forward outside names through it while `cluster.local` stays with CoreDNS (`platform/coredns-custom.yaml`). It has no claim, and the blocklists are downloaded at start.
+DNS and ad blocking for the LAN and the cluster.
 
-## Flux
+It also answers the `luisbeu.de` names with this node's address.
 
-Flux applies `dns/blocky.yaml` in namespace `network`. The pinned ClusterIP and the names Blocky answers are set there, and the LoadBalancer listens on this node.
+## Overview
 
-## Rebuild
+|               |                                                   |
+| ------------- | ------------------------------------------------- |
+| URL           | None. DNS on port 53 of the node                  |
+| Access        | LAN and cluster                                   |
+| Sign-in       | None                                              |
+| Namespace     | `network`                                         |
+| Deployed by   | `dns/blocky.yaml`, `platform/coredns-custom.yaml` |
+| Depends on    | A DHCP reservation for this node on the gateway   |
+| Data          | None. Blocklists are downloaded at start          |
+| Backup        | None needed                                       |
+| Upstream docs | [Blocky]                                          |
 
-1. Reserve this node's LAN address on the gateway, because the mapping in `dns/blocky.yaml` answers with that address.
-2. Point LAN DHCP DNS at that address.
-3. Reconcile.
+## Setup
 
-## Check
+1. On the gateway, reserve the node address that `mapping` in `dns/blocky.yaml` uses.
+2. Keep LAN DHCP DNS on the gateway or a public resolver until Blocky runs. The node uses the same DNS, so pointing it at Blocky too early means it cannot pull images.
+3. Once HelmRelease `blocky` is Ready, set LAN DHCP DNS to the node address.
+4. Check: this prints the node address.
 
-HelmRelease `blocky` is Ready, and its pinned ClusterIP matches the forward target in `platform/coredns-custom.yaml`.
+   ```sh
+   ip=$(kubectl -n network get svc blocky -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+   nix shell nixpkgs#dig -c dig +short @"$ip" auth.luisbeu.de
+   ```
 
-```sh
-kubectl -n network get svc blocky
-name=$(awk '/mapping:/{getline; print $1; exit}' dns/blocky.yaml | tr -d ':')
-ip=$(kubectl -n network get svc blocky -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
-dig +short @"$ip" "$name"
-```
+## Operations
 
-## Break-glass
-
-While Blocky is down, CoreDNS still forwards outside names to it, so pods cannot resolve them. Suspend the override, delete it, and restart CoreDNS so it uses the host resolver until Blocky is back. Then resume the layer.
+**Blocky is down and pods cannot resolve names.** Send CoreDNS back to the host resolver:
 
 ```sh
 flux suspend kustomization platform
@@ -33,6 +40,14 @@ kubectl -n kube-system delete configmap coredns-custom
 kubectl -n kube-system rollout restart deploy/coredns
 ```
 
-```sh
-flux resume kustomization platform
-```
+If the host resolver is Blocky as well, also give the host another DNS server.
+
+See [the README](../README.md#1-prepare).
+
+When Blocky is back, run `flux resume kustomization platform`.
+
+## Gotchas
+
+- A new host name goes into both `mapping` and `allowedDomains`.
+
+[Blocky]: https://0xerr0r.github.io/blocky/latest/

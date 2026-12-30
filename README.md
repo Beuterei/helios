@@ -1,213 +1,192 @@
 # Helios
 
-Flux GitOps for the Helios single-node k3s cluster. NixOS owns the host (k3s, NVIDIA, CDI), and this repo owns what runs on it.
+Flux GitOps for the single-node k3s cluster `helios`.
 
-Flux is bootstrapped once with `--path clusters/helios`, so after that a push and a reconcile apply every change.
+Everything on the cluster comes from this repo.
+
+The host itself is configured in [nixos-config](https://github.com/Beuterei/nixos-config).
+
+- [Services](#services): what runs here
+- [Operate](#operate): daily commands
+- [Secrets](#secrets): edit and create them
+- [Layout](#layout): where a manifest goes
+- [Rebuild from zero](#rebuild-from-zero): empty server to working cluster
 
 ## Services
 
-Each service has one rebuild procedure in `docs/`. Flux applies the manifests, so a doc holds only the steps and state that are not in the YAML: tokens, dashboard routes, the host, and claim restores.
-
-| Service | Namespace | Doc |
-| --- | --- | --- |
-| generic-cdi-plugin | `kube-system` | [docs/generic-cdi-plugin.md](docs/generic-cdi-plugin.md) |
-| reloader | `kube-system` | [docs/reloader.md](docs/reloader.md) |
-| local-path-raid | `kube-system` | [docs/local-path-raid.md](docs/local-path-raid.md) |
-| cert-manager | `cert-manager` | [docs/cert-manager.md](docs/cert-manager.md) |
-| cloudflared | `network` | [docs/cloudflared.md](docs/cloudflared.md) |
-| blocky | `network` | [docs/blocky.md](docs/blocky.md) |
-| ollama | `ai` | [docs/ollama.md](docs/ollama.md) |
-| pocket-id | `pocket-id` | [docs/pocket-id.md](docs/pocket-id.md) |
-| open-webui | `ai` | [docs/open-webui.md](docs/open-webui.md) |
-| paperless | `paperless` | [docs/paperless.md](docs/paperless.md) |
-| norish | `norish` | [docs/norish.md](docs/norish.md) |
-| oauth2-proxy | `norish`, `paperless`, `ai` | [docs/oauth2-proxy.md](docs/oauth2-proxy.md) |
-| velero | `velero` | [docs/velero.md](docs/velero.md) |
-| cloudnative-pg | `cnpg-system` | [docs/cloudnative-pg.md](docs/cloudnative-pg.md) |
-| isponsorblocktv | `isponsorblocktv` | [docs/isponsorblocktv.md](docs/isponsorblocktv.md) |
-| home-assistant | `home-assistant` | [docs/home-assistant.md](docs/home-assistant.md) |
-| jellyfin | `jellyfin` | [docs/jellyfin.md](docs/jellyfin.md) |
-| bentopdf | `bentopdf` | [docs/bentopdf.md](docs/bentopdf.md) |
-| kube-prometheus-stack | `monitoring` | [docs/monitoring.md](docs/monitoring.md) |
-| grafana | `monitoring` | [docs/grafana.md](docs/grafana.md) |
-
-## Request path
-
-A LAN browser asks Blocky, which answers every published name with this node, so the browser opens Traefik. Traefik sends the Pocket ID host to Pocket ID and the WebDAV host to WebDAV. The Open WebUI, Paperless, and Norish hosts go to that namespace's oauth2-proxy, which proxies to the app. Without a session the gate redirects the browser to Pocket ID, which returns it to `/oauth2/callback` on the same host before the gate proxies to the app. An internet browser reaches Cloudflare and then cloudflared, and the tunnel serves only the Pocket ID host and the Norish gate.
-A LAN browser asks Blocky, which answers every published name with this node, so the browser opens Traefik. Traefik sends the Pocket ID host to Pocket ID, the WebDAV host to WebDAV, and the Home Assistant and Zigbee2MQTT hosts to those apps, which use their own sign-in. The Grafana and Jellyfin hosts go to those apps, which send the browser to Pocket ID themselves. The BentoPDF host goes to that app, which has no sign-in. The Open WebUI, Paperless, and Norish hosts go to that namespace's oauth2-proxy, which proxies to the app. Without a session the gate redirects the browser to Pocket ID, which returns it to `/oauth2/callback` on the same host before the gate proxies to the app. An internet browser reaches Cloudflare and then cloudflared, and the tunnel serves only the Pocket ID host and the Norish gate.
+| Service                                          | Used for                        |
+| ------------------------------------------------ | ------------------------------- |
+| **Apps**                                         |                                 |
+| [bentopdf](docs/bentopdf.md)                     | PDF tools                       |
+| [grafana](docs/grafana.md)                       | Dashboards                      |
+| [home-assistant](docs/home-assistant.md)         | Smart home                      |
+| [isponsorblocktv](docs/isponsorblocktv.md)       | Skips sponsors on the TV        |
+| [jellyfin](docs/jellyfin.md)                     | Media server                    |
+| [norish](docs/norish.md)                         | Recipes                         |
+| [ollama](docs/ollama.md)                         | Local language models           |
+| [open-webui](docs/open-webui.md)                 | Chat with the local models      |
+| [paperless](docs/paperless.md)                   | Document archive                |
+| **Access**                                       |                                 |
+| [blocky](docs/blocky.md)                         | DNS and ad blocking             |
+| [cert-manager](docs/cert-manager.md)             | TLS certificate                 |
+| [cloudflared](docs/cloudflared.md)               | Internet access                 |
+| [oauth2-proxy](docs/oauth2-proxy.md)             | Sign-in gate in front of apps   |
+| [pocket-id](docs/pocket-id.md)                   | Single sign-on                  |
+| **Platform**                                     |                                 |
+| [cloudnative-pg](docs/cloudnative-pg.md)         | Postgres and its backups        |
+| [generic-cdi-plugin](docs/generic-cdi-plugin.md) | GPU and Zigbee stick for pods   |
+| [local-path-raid](docs/local-path-raid.md)       | Volumes on the ZFS pool         |
+| [monitoring](docs/monitoring.md)                 | Metrics and alerts              |
+| [reloader](docs/reloader.md)                     | Restarts pods on secret changes |
+| [velero](docs/velero.md)                         | File backups                    |
 
 ```mermaid
-flowchart TB
-  lanbrowser[LAN browser] --> blocky[Blocky] --> traefik[Traefik]
-  inetbrowser[Internet browser] --> cloudflare[Cloudflare] --> cloudflared[cloudflared]
-
-  subgraph chat [chat.luisbeu.de]
-    chatgate[oauth2-proxy] --> webui[Open WebUI]
-  end
-
-  subgraph docs [paperless.luisbeu.de]
-    docgate[oauth2-proxy] --> paperless[Paperless]
-  end
-
-  subgraph recipe [recipe.luisbeu.de]
-    recipegate[oauth2-proxy] --> norish[Norish]
-  end
-
-  subgraph auth [auth.luisbeu.de]
-    pocket[Pocket ID]
-  end
-
-  subgraph dav [webdav-paperless.luisbeu.de]
-    webdav[WebDAV]
-  end
-
-  subgraph home [home.luisbeu.de]
-    hass[Home Assistant]
-  end
-
-  subgraph zigbee [zigbee.luisbeu.de]
-    z2m[Zigbee2MQTT]
-  end
-
-  subgraph media [media.luisbeu.de]
-    jellyfin[Jellyfin]
-  end
-
-  subgraph pdf [pdf.luisbeu.de]
-    bentopdf[BentoPDF]
-  end
-
-  subgraph metrics [grafana.luisbeu.de]
-    grafana[Grafana]
-  end
-
-  traefik --> chatgate
-  traefik --> docgate
-  traefik --> recipegate
-  traefik --> pocket
-  traefik --> webdav
-  traefik --> hass
-  traefik --> z2m
-  traefik --> jellyfin
-  traefik --> bentopdf
-  traefik --> grafana
-  cloudflared --> recipegate
-  cloudflared --> pocket
-
-  chatgate -.->|sign-in| pocket
-  docgate -.->|sign-in| pocket
-  recipegate -.->|sign-in| pocket
-  grafana -.->|sign-in| pocket
-  jellyfin -.->|sign-in| pocket
+flowchart LR
+  lan[LAN client] -->|DNS from Blocky| traefik[Traefik]
+  inet[Internet client] --> cf[Cloudflare] --> cloudflared[cloudflared]
+  traefik --> gate[oauth2-proxy]
+  cloudflared --> gate
+  gate --> app[App]
+  gate -.->|sign-in| pocket[Pocket ID]
+  traefik -->|exceptions| app
 ```
 
 ## Operate
 
-Tasks run from this directory. `task` defaults to `/etc/rancher/k3s/k3s.yaml`, which only root can read unless k3s was started with `write-kubeconfig-mode`, so set `KUBECONFIG` otherwise.
+Flux applies every push to `main`. Run tasks from this directory:
 
 ```sh
-task build        # render layers, HelmReleases, scripts, and SOPS files
-task diff         # working tree vs what Flux applied
-task reconcile    # fetch HEAD and apply now
-task status       # Flux kustomizations and HelmReleases
+task build        # render everything to catch mistakes before a push
+task diff         # working tree against the cluster
+task reconcile    # apply the pushed commit now
+task status       # state of all layers and releases
+task backup:restore -- <namespace>    # see docs/velero.md
 ```
 
-SOPS encrypts to the post-quantum age key in `.sops.yaml`. The private key is not in this repo, so decrypt and edit need `sops` on `PATH` plus the key in `~/.config/sops/age/keys.txt`, `SOPS_AGE_KEY`, or `SOPS_AGE_KEY_FILE`.
+## Secrets
+
+Secrets are encrypted with SOPS to the age key in `.sops.yaml`.
+
+Editing needs the private key in `~/.config/sops/age/keys.txt`.
 
 ```sh
-task sops:encrypt -- secrets/<name>.yaml       # write secrets/<name>.enc.yaml, delete plaintext
-task sops:edit -- secrets/<name>.enc.yaml       # edit in $EDITOR, re-encrypt
-task sops:decrypt -- secrets/<name>.enc.yaml    # print plaintext, write no file
+task sops:edit -- secrets/<name>.enc.yaml       # change a value
+task sops:encrypt -- secrets/<name>.yaml        # encrypt a new file and delete the plaintext
+task sops:decrypt -- secrets/<name>.enc.yaml    # print it
 ```
 
-A new `*.enc.yaml` also goes into `secrets/kustomization.yaml`.
+List a new file in `secrets/kustomization.yaml`.
 
-## Concerns
+### Create an age key
 
-Each directory holds one kind of object, so new YAML goes in the directory that matches its kind, not the feature it supports.
+1. Generate a post-quantum key. This prints the public key and does not overwrite an existing file.
 
-| Concern | Owns | Does not own |
-| --- | --- | --- |
-| **Apply graph** | Flux `Kustomization` objects: path, `dependsOn`, decryption | HelmReleases, Secrets, charts |
-| **Namespaces** | `Namespace` objects and the `edge` PriorityClass | Anything that lives inside a namespace |
-| **Sources** | `HelmRepository` / `OCIRepository` | The HelmReleases that consume them |
-| **DNS** | Blocky HelmRelease | The CoreDNS override, chart source, Namespace |
-| **Platform** | Cluster operators, the Cloudflare Tunnel, node plugins, the CoreDNS override, Velero, CloudNativePG, and the monitoring stack | User-facing apps, Blocky, Certificates, Secrets |
-| **Monitoring** | Grafana, its datasources and dashboards, alert rules, the host scrape configs, and the `monitoring` NetworkPolicies | The operators and Prometheus that read them, Secrets |
-| **Apps** | Workload HelmReleases and NetworkPolicies for upstream charts | Chart sources, ClusterIssuers, cluster config |
-| **Secrets** | SOPS-encrypted `Secret` manifests (`*.enc.yaml`) | ClusterIssuers, Certificates, plaintext |
-| **Certs** | `ClusterIssuer` and `Certificate` | cert-manager itself, Ingress, apps that mount the TLS secret |
-| **Charts** | Local Helm chart source in this repo | The HelmRelease that installs the chart |
+   ```sh
+   mkdir -p ~/.config/sops/age
+   nix shell nixpkgs#age -c age-keygen -pq -o ~/.config/sops/age/keys.txt
+   ```
 
-Flux layers (`clusters/helios/*.yaml`) wire these together without containing the objects they apply.
+2. Put the public key in `.sops.yaml`, here and in `nixos-config`.
+3. Store the private key outside this server, for example in a password manager.
 
 ## Layout
 
-| Path | Concern |
-| --- | --- |
-| `clusters/helios` | Apply graph, including `flux-system` |
-| `namespaces` | `Namespace` objects |
-| `sources` | Chart repositories |
-| `dns` | Blocky HelmRelease. Applied before the CoreDNS override |
-| `platform` | CDI plugin, CoreDNS override, secret reflector, and secret reloader |
-| `platform` | CDI plugins, CoreDNS override, secret reflector, and secret reloader |
-| `platform/cert-manager` | cert-manager HelmRelease (own Flux layer so CRDs are Ready before certs) |
-| `platform/cloudflared` | cloudflared HelmRelease and its egress allowlist (own Flux layer; waits for the tunnel token) |
-| `platform/velero` | Velero schedules and the node agent (own Flux layer; waits for the S3 secret) |
-| `platform/cloudnative-pg` | CloudNativePG and the Barman Cloud plugin (own Flux layer; waits for cert-manager) |
-| `platform/monitoring` | Grafana Operator and kube-prometheus-stack (own Flux layer, so CRDs are Ready before the `monitoring` objects) |
-| `monitoring` | Grafana, datasources, dashboards, backup, hardware, and UPS rules, the host scrape configs, and NetworkPolicies |
-| `apps` | Workload HelmReleases and NetworkPolicies for upstream charts |
-| `certs` | Let's Encrypt `ClusterIssuer` and `Certificate` |
-| `secrets` | Matches `.sops.yaml`; commit only `*.enc.yaml` |
-| `charts/generic-cdi-plugin` | Chart for the CDI plugin; the release lives in `platform` |
-| `charts/paperless` | Chart for Paperless-ngx; the release lives in `apps` |
-| `charts/pocket-id` | Chart for Pocket ID; the release lives in `apps` |
-| `charts/norish` | Chart for Norish; the release lives in `apps` |
-| `charts/oauth2-proxy` | Chart for the Pocket ID session gate; the releases live in `apps` |
-| `charts/isponsorblocktv` | Chart for iSponsorBlockTV; the release lives in `apps` |
-| `charts/home-assistant` | Chart for Home Assistant, Zigbee2MQTT, Mosquitto, and its Postgres; the release lives in `apps` |
-| `charts/bentopdf` | Chart for BentoPDF; the release lives in `apps` |
-| `docs` | Rebuild procedure and docs for each service |
-| `Taskfile.yml` | `build`, `diff`, `reconcile`, `status`, `sops:encrypt`, `sops:edit`, `sops:decrypt`, `backup:restore` |
+One directory holds one kind of object. Each layer is a Flux Kustomization in `clusters/helios`.
 
-## Apply order
+| Path                      | Holds                                                              | Layer              | Waits for                                                     |
+| ------------------------- | ------------------------------------------------------------------ | ------------------ | ------------------------------------------------------------- |
+| `clusters/helios`         | Flux `Kustomization`. `flux-system/` is generated                  | `flux-system`      |                                                               |
+| `namespaces`              | `Namespace`, `PriorityClass`                                       | `namespaces`       |                                                               |
+| `sources`                 | `HelmRepository`, `OCIRepository`, `GitRepository`                 | `sources`          |                                                               |
+| `dns`                     | `HelmRelease` for Blocky                                           | `dns`              | namespaces, sources                                           |
+| `platform`                | `HelmRelease`, CoreDNS `ConfigMap`                                 | `platform`         | dns                                                           |
+| `platform/cert-manager`   | `HelmRelease`                                                      | `cert-manager`     | namespaces, sources                                           |
+| `platform/cloudnative-pg` | `HelmRelease`                                                      | `cloudnative-pg`   | namespaces, sources, cert-manager                             |
+| `secrets`                 | Encrypted `Secret`                                                 | `secrets`          | namespaces                                                    |
+| `certs`                   | `ClusterIssuer`, `Certificate`                                     | `certs`            | namespaces, cert-manager, secrets                             |
+| `apps`                    | `HelmRelease`, `NetworkPolicy`                                     | `apps`             | platform, certs, secrets, cloudnative-pg, namespaces, sources |
+| `platform/cloudflared`    | `HelmRelease`, `NetworkPolicy`                                     | `cloudflared`      | namespaces, sources, secrets                                  |
+| `platform/velero`         | `HelmRelease`                                                      | `backups`          | namespaces, secrets                                           |
+| `platform/monitoring`     | `HelmRelease`                                                      | `monitoring-stack` | namespaces, sources, secrets                                  |
+| `monitoring`              | Grafana objects, `PrometheusRule`, `ScrapeConfig`, `NetworkPolicy` | `monitoring`       | monitoring-stack, certs, secrets                              |
 
-`GitRepository` `flux-system` syncs this repo. `clusters/helios` points Flux at:
+`charts` holds the local Helm charts.
 
-1. **namespaces** — names exist before anything targets them
-2. **sources** — chart repos; no dependencies
-3. **dns** — Blocky. Waits for namespaces and sources
-4. **platform** — CDI plugin, CoreDNS override, the secret reflector, and the secret reloader. Waits for dns
-4. **platform** — CDI plugins, CoreDNS override, the secret reflector, and the secret reloader. Waits for dns
-5. **cert-manager** — waits for namespaces and sources, then the operator
-6. **cloudnative-pg** — waits for namespaces, sources, and cert-manager, then the operator and the Barman Cloud plugin
-7. **secrets** — waits for namespaces, then decrypts SOPS
-8. **certs** — waits for namespaces, cert-manager, and secrets, then requests certificates
-9. **apps** — waits for namespaces, sources, platform, certs, secrets, and cloudnative-pg, then workloads
-10. **cloudflared** — waits for namespaces, sources, and secrets, then the remotely managed tunnel
-11. **backups** — waits for namespaces and secrets, then Velero
-12. **monitoring-stack** — waits for namespaces, sources, and secrets, then the Grafana Operator and kube-prometheus-stack
-13. **monitoring** — waits for monitoring-stack, certs, and secrets, then Grafana, dashboards, the host scrape configs, and the backup, hardware, and UPS rules
+A release in `apps` or `platform` installs them.
 
-Apps that mount the TLS secret wait for **certs**, and apps that read SOPS secrets wait for **secrets**. Backups and monitoring do not gate apps.
+`platform` itself holds the node plugins, Reflector, Reloader, and the CoreDNS override.
 
-## Rebuild
+A `NetworkPolicy` in `apps` is only for upstream charts, because local charts bring their own.
 
-A lost cluster is rebuilt in this order:
+## Rebuild from zero
 
-1. Bring the NixOS host back: k3s, NVIDIA, the CDI spec the generic-cdi-plugin chart mounts, and this node's LAN address.
-2. Bootstrap Flux:
+For an empty server with no data and no backup. The encrypted secrets in git are reused.
 
-    ```sh
-    flux bootstrap github \
-      --owner=Beuterei \
-      --repository=helios \
-      --branch=main \
-      --path=clusters/helios \
-      --personal
-    ```
+### 1. Prepare
 
-3. Create Secret `flux-system/sops-age` with data key `pq.agekey` (the post-quantum age private key). Flux reads every data key that ends in `.agekey`. The public key is in `.sops.yaml`, and the secrets in git decrypt with that key, so keep them when restoring claims.
-4. `task reconcile`, then `task status`.
-5. Follow the service docs in [Services](#services) for anything still outside git. Restore claim data once `velero` is Ready and the claims are Bound.
+You need these from outside the server:
+
+- The age private key
+- The SSH key for GitHub, and a GitHub token that may administer this repo
+- Admin access to the gateway, and to Cloudflare, Hetzner, healthchecks.io, and Telegram if something there is gone too
+
+Then do two things **before** you install:
+
+1. On the gateway, reserve the node address from `mapping` in `dns/blocky.yaml`, and set LAN DHCP DNS to the gateway or a public resolver. It normally points at Blocky on this server, so nothing on the LAN can resolve names while the server is gone.
+2. In Hetzner bucket `backup-lb`, move the old `cnpg/<app>/` folders away. New databases [refuse to archive](docs/cloudnative-pg.md#setup) into them.
+
+### 2. Host
+
+Install NixOS from [nixos-config](https://github.com/Beuterei/nixos-config), including the ZFS pool.
+
+Continue when `kubectl get nodes` shows the node Ready.
+
+### 3. Flux
+
+```sh
+export GITHUB_TOKEN=<token>
+flux bootstrap github \
+  --owner=Beuterei \
+  --repository=helios \
+  --branch=main \
+  --path=clusters/helios \
+  --personal
+
+kubectl -n flux-system create secret generic sops-age \
+  --from-file=pq.agekey="$HOME/.config/sops/age/keys.txt"
+
+task reconcile
+task status
+```
+
+The key name has to end in `.agekey`. Repeat `task status` until every layer is Ready.
+
+### 4. Services
+
+Follow the Setup section of each doc, in this order:
+
+1. [Pocket ID]
+2. [Blocky]
+3. [Paperless], [Open WebUI], [Norish]
+4. [Jellyfin]
+5. [Home Assistant]
+6. [CloudNativePG], [Velero], [Monitoring]
+
+[cloudflared](docs/cloudflared.md#setup), [cert-manager](docs/cert-manager.md#setup), and [isponsorblocktv](docs/isponsorblocktv.md#setup) need work only if their token or ID is gone.
+
+The rest needs nothing.
+
+If you do have backups, restore the [databases](docs/cloudnative-pg.md#operations) and [files](docs/velero.md#operations) before the first sign-in.
+
+In that case, leave the `cnpg/` folders where they are.
+
+[Pocket ID]: docs/pocket-id.md#setup
+[Blocky]: docs/blocky.md#setup
+[Paperless]: docs/paperless.md#setup
+[Open WebUI]: docs/open-webui.md#setup
+[Norish]: docs/norish.md#setup
+[Jellyfin]: docs/jellyfin.md#setup
+[Home Assistant]: docs/home-assistant.md#setup
+[CloudNativePG]: docs/cloudnative-pg.md#setup
+[Velero]: docs/velero.md#setup
+[Monitoring]: docs/monitoring.md#setup

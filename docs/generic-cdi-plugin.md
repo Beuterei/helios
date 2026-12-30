@@ -1,20 +1,41 @@
 # generic-cdi-plugin
 
-Registers host CDI devices with the kubelet, so a pod requests a device as a resource instead of running privileged. One release reads one CDI spec: `generic-cdi-plugin` registers the NVIDIA devices for Ollama and Jellyfin, and `generic-cdi-plugin-zigbee` registers the ConBee for Zigbee2MQTT. It has no Secret and no claim.
+Lets pods request the GPU and the ConBee Zigbee stick as resources, without running privileged.
 
-## Flux
+## Overview
 
-Flux applies `platform/generic-cdi-plugin.yaml` and `platform/generic-cdi-plugin-zigbee.yaml` in `kube-system`, from `charts/generic-cdi-plugin`. Each release sets the spec path the chart mounts.
+|               |                                                                  |
+| ------------- | ---------------------------------------------------------------- |
+| URL           | None                                                             |
+| Access        | Node                                                             |
+| Sign-in       | None                                                             |
+| Namespace     | `kube-system`                                                    |
+| Deployed by   | `platform/generic-cdi-plugin*.yaml`, `charts/generic-cdi-plugin` |
+| Depends on    | CDI specs that `nixos-config` writes on the host                 |
+| Data          | None                                                             |
+| Backup        | None needed                                                      |
+| Upstream docs | [generic-cdi-plugin]                                             |
 
-## Rebuild
+| Resource                   | CDI spec on the host                         | Written by                         | Used by              |
+| -------------------------- | -------------------------------------------- | ---------------------------------- | -------------------- |
+| `nvidia.com/gpu-all`       | `/var/run/cdi/nvidia-container-toolkit.json` | nvidia-container-toolkit           | [ollama], [jellyfin] |
+| `luisbeu.de/zigbee-conbee` | `/var/run/cdi/zigbee.json`                   | udev rule in `machines/helios.nix` | [home-assistant]     |
 
-1. The NixOS host has written both CDI specs. nvidia-container-toolkit writes the NVIDIA spec. A udev rule in `machines/helios.nix` of nixos-config writes the ConBee spec whenever the stick appears, because CDI needs the current device node and not the by-id symlink.
-2. Reconcile.
+## Setup
 
-## Check
+1. Plug in the ConBee and confirm that both spec files exist on the host.
+2. Check: the node lists both resources.
 
-Both HelmReleases are Ready, and the node advertises the resource each release registers.
+   ```sh
+   kubectl get node -o jsonpath='{.items[0].status.allocatable}'
+   ```
 
-```sh
-kubectl get node -o jsonpath='{.items[0].status.allocatable}'
-```
+## Gotchas
+
+- There are two GPU slots. Ollama and Jellyfin take one each, so a third GPU pod stays Pending.
+- The udev rule matches the serial number of the stick. A replacement stick needs a change in `nixos-config`.
+
+[generic-cdi-plugin]: https://github.com/OlfillasOdikno/generic-cdi-plugin
+[ollama]: ollama.md
+[jellyfin]: jellyfin.md
+[home-assistant]: home-assistant.md

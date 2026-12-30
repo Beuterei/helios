@@ -1,34 +1,38 @@
 # open-webui
 
-Chat UI in front of in-cluster Ollama. Accounts and chats live on its claim, which [velero](velero.md) copies.
+Chat interface for the local models in [ollama](ollama.md).
 
-## Flux
+## Overview
 
-Flux applies `apps/open-webui.yaml` in namespace `ai`. TLS comes from [cert-manager](cert-manager.md). The [session gate](oauth2-proxy.md) owns the Ingress, and the host is LAN only, not a tunnel route.
+|               |                                                                          |
+| ------------- | ------------------------------------------------------------------------ |
+| URL           | <https://chat.luisbeu.de>                                                |
+| Access        | LAN                                                                      |
+| Sign-in       | Pocket ID through the [gate]: `open_webui`, or `admins` as admin         |
+| Namespace     | `ai`                                                                     |
+| Deployed by   | `apps/open-webui.yaml`, `apps/oauth2-proxy-open-webui.yaml`              |
+| Depends on    | [ollama], [pocket-id], [oauth2-proxy], [cert-manager]                    |
+| Data          | `open-webui` (accounts and chats)                                        |
+| Backup        | Velero. Restore: `task backup:restore -- ai`, which also restarts Ollama |
+| Upstream docs | [Open WebUI]                                                             |
 
 ## Secrets
 
-The Open WebUI gate SOPS secret holds the Pocket ID client secret and the gate cookie secret for this namespace only.
+- `secrets/open-webui-gate.enc.yaml`
 
-## Sign-in
+## Setup
 
-Sign-in is [Pocket ID](pocket-id.md), and the username form is off. A user needs the Pocket ID group `open_webui` or `admins`. Accounts are not merged by email.
+1. Create the client `open-webui` in [Pocket ID](pocket-id.md#setup) and store its secret.
+2. Sign in with a user in `admins` first.
+3. Check: a chat with one of the models answers.
 
-## Rebuild
+## Gotchas
 
-1. The reflected TLS secret is in this namespace.
-2. Ollama is pulling the models its chart lists.
-3. Reconcile and wait until the claim is Bound.
-4. Restore the claim before signing in. On an empty claim, sign in first with a Pocket ID user in the `admins` group, because that account becomes the admin. Later users are normal users.
+- The client ID is `open-webui`, but the group is `open_webui`.
 
-## Check
-
-HelmRelease `open-webui` is Ready, and its Ingress host answers.
-
-## Restore
-
-```sh
-task backup:restore -- ai
-```
-
-The claim must already be Bound. The Ollama claim is left in place, and the task restarts Ollama because both apps share the namespace. See [velero](velero.md).
+[gate]: oauth2-proxy.md
+[ollama]: ollama.md
+[pocket-id]: pocket-id.md
+[oauth2-proxy]: oauth2-proxy.md
+[cert-manager]: cert-manager.md
+[Open WebUI]: https://docs.openwebui.com/

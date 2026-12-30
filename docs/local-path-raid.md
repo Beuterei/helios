@@ -1,24 +1,40 @@
 # local-path-raid
 
-Provides StorageClass `raid`: each volume is the directory `/mnemosyne/k8s/<namespace>/<claim>` on the ZFS raidz2 pool `mnemosyne`. NixOS owns the pool. Files can be copied into that directory on the host. A claim recreated under the same name gets the same directory, and its files, back.
+StorageClass `raid`: volumes on the ZFS pool, for data that is too big for the NVMe.
 
-`local-path` on the NVMe stays the default. A claim lands on the pool only if it sets `storageClassName: raid`.
+## Overview
 
-The reclaim policy is `Retain`. Deleting a claim leaves its PV `Released` and its directory on the pool. Delete both by hand once the data is not needed.
+|               |                                                                        |
+| ------------- | ---------------------------------------------------------------------- |
+| URL           | None                                                                   |
+| Access        | Cluster                                                                |
+| Sign-in       | None                                                                   |
+| Namespace     | `kube-system`                                                          |
+| Deployed by   | `platform/local-path-raid.yaml`, `sources/local-path-provisioner.yaml` |
+| Depends on    | ZFS pool `mnemosyne` from `nixos-config`                               |
+| Data          | `/mnemosyne/k8s/<namespace>/<claim>` on the host                       |
+| Backup        | Velero, unless the namespace or claim is excluded                      |
+| Upstream docs | [local-path-provisioner]                                               |
 
-StorageClass parameters cannot change. A change to `storageClass` in the release fails the upgrade until the old class is deleted: `kubectl delete sc raid`, then reconcile. Volumes already bound keep working, because they do not refer back to the class.
+## Setup
 
-Velero backs up every pod volume by default (`defaultVolumesToFsBackup`). That includes `raid` volumes, so a large one goes to S3 every night. Exclude it per pod with `backup.velero.io/backup-volumes-excludes: <volume>` if it should not be backed up.
+1. Import or create the pool. See "Data pool" in the `nixos-config` README.
+2. Check: the dataset is mounted, and `raid` exists and is not the default class.
 
-## Flux
+   ```sh
+   zfs list mnemosyne/k8s
+   kubectl get sc
+   ```
 
-`sources/local-path-provisioner.yaml` pins the upstream git repo at the tag k3s bundles. `platform/local-path-raid.yaml` installs a second provisioner from its chart in `kube-system`. It is separate because k3s rewrites the config of its own provisioner on restart.
+## Operations
 
-## Rebuild
+- **Free a deleted volume:** delete the `Released` PV and its directory by hand. The reclaim policy is `Retain`.
+- **Change the StorageClass settings:** run `kubectl delete sc raid`, then reconcile. The fields are immutable, and bound volumes keep working.
 
-1. The pool is imported and `/mnemosyne/k8s` is mounted (`zfs list mnemosyne/k8s`).
-2. Reconcile.
+## Gotchas
 
-## Check
+- A claim uses the pool only with `storageClassName: raid`. The default is `local-path` on the NVMe.
+- A claim recreated under the same name gets its old files back.
+- Velero copies `raid` volumes to S3 every night. Label a large claim `helios.luisbeu.de/backup: skip`.
 
-HelmRelease `local-path-raid` is Ready. `kubectl get sc` lists `raid` with provisioner `cluster.local/local-path-raid`, not default. A test claim with `storageClassName: raid` binds once a pod uses it, and its directory appears under `/mnemosyne/k8s`.
+[local-path-provisioner]: https://github.com/rancher/local-path-provisioner

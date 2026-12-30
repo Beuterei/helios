@@ -1,4 +1,3 @@
-# The Home Assistant SOPS secret holds the coordinates, the door buzzer webhook id, and the hpm GitHub token.
 secretName: home-assistant
 
 timeZone: Europe/Berlin
@@ -35,7 +34,6 @@ zigbee2mqtt:
   image:
     repository: docker.io/koenkk/zigbee2mqtt
     tag: "2.14.3"
-  # The Zigbee2MQTT SOPS secret holds the network key and the frontend token.
   secretName: zigbee2mqtt
   publicURL: https://zigbee.luisbeu.de
   # Advertised by the zigbee generic-cdi-plugin release.
@@ -58,7 +56,6 @@ mosquitto:
   image:
     repository: docker.io/library/eclipse-mosquitto
     tag: "2.1.4-alpine"
-  # The Mosquitto SOPS secret holds one password per client.
   secretName: mosquitto
   persistence:
     size: 1Gi

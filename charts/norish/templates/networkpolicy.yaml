@@ -23,9 +23,6 @@ spec:
     - from:
         - podSelector: {}
 ---
-# Norish fetches recipe pages and calls Pocket ID and Ollama.
-# The Pocket ID host resolves to the LAN address, and kube-proxy DNATs that to the Traefik pod port.
-# The public-internet rule excludes private ranges, so Traefik is a separate rule.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -54,6 +51,7 @@ spec:
           port: 53
     - to:
         - podSelector: {}
+    # Pocket ID resolves to the LAN address, which kube-proxy DNATs to the Traefik pod.
     - to:
         - namespaceSelector:
             matchLabels:

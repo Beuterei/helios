@@ -20,7 +20,6 @@ spec:
     - from:
         - podSelector: {}
 ---
-# Traefik on the LAN only. cloudflared is not allowed, so no tunnel route can reach it.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

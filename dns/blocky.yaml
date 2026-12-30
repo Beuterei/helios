@@ -1,7 +1,4 @@
-# Queries leave over DoH, and nothing is written to a query log.
-# LAN devices query the LoadBalancer on this node.
-# CoreDNS forwards other names to the pinned ClusterIP.
-# The mapping answers with this node's LAN address, so the gateway reserves that address.
+# The gateway must reserve this node's LAN address, because the mapping answers with it.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -27,7 +24,7 @@ spec:
     remediation:
       retries: 3
   # The chart omits clusterIP on LoadBalancer Services.
-  # The pin lets CoreDNS forward here without depending on a newly allocated address.
+  # Must match the forward target in the CoreDNS override.
   postRenderers:
     - kustomize:
         patches:
@@ -46,9 +43,7 @@ spec:
     env:
       TZ: Europe/Berlin
 
-    # The chart renders this with tpl.
-    # The hash is part of the pod template, so a config change rolls the pod.
-    # The subPath mount would not.
+    # Rolls the pod on a config change, which the subPath mount does not pick up.
     podAnnotations:
       checksum/config: "{{ .Values.config | sha256sum }}"
 

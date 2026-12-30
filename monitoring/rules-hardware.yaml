@@ -118,7 +118,7 @@ spec:
             summary: The NVIDIA driver does not answer, so Jellyfin and Ollama may fail. A reboot may be needed.
     - name: cooling
       rules:
-        # A fan header without a fan always reads zero, so only a fan that turned in the last day counts.
+        # An empty fan header reads zero, so only a fan that turned in the last day counts.
         - alert: FanStopped
           expr: node_hwmon_fan_rpm == 0 and on (chip, sensor) max_over_time(node_hwmon_fan_rpm[1d]) > 0
           for: 2m

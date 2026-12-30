@@ -1,6 +1,3 @@
-# k3s CoreDNS imports *.override before the default forward to /etc/resolv.conf.
-# cluster.local stays with the kubernetes plugin.
-# The forward target is the pinned Blocky ClusterIP.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -10,5 +7,7 @@ metadata:
     # A layer move must not delete the override. Without it, CoreDNS uses the host resolver.
     kustomize.toolkit.fluxcd.io/prune: disabled
 data:
+  # k3s CoreDNS imports *.override before its default forward.
+  # Must match the pinned Blocky ClusterIP.
   blocky.override: |
     forward . 10.43.38.254
